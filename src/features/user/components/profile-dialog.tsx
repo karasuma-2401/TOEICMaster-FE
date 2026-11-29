@@ -171,7 +171,7 @@ export function ProfileDialog({
             Sign out
           </button>
           <span className="text-[10px] text-[#c8c0bc]">
-            © 2025 TOEICMaster. Learn a language, open up the world.
+            © 2026 TOEICMaster. Learn a language, open up the world.
           </span>
         </div>
       </dialog>

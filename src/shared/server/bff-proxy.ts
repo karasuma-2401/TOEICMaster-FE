@@ -14,6 +14,7 @@ export interface BffProxyRouteConfig {
   bodyMode?: BffBodyMode;
   maxBodyBytes?: number;
   timeoutMs?: number;
+  extraHeaders?: Record<string, string>;
   missingBaseUrlMessage?: string;
   unreachableMessage?: string;
   timeoutMessage?: string;
@@ -195,6 +196,16 @@ async function readBoundedBytes(
     offset += chunk.byteLength;
   }
   return body;
+}
+
+export async function readBoundedBody(
+  request: Request,
+  maxBytes: number,
+  oversizeMessage = "Uploaded payload exceeds the size limit.",
+): Promise<{ body: ArrayBuffer; contentType: string } | Response> {
+  const body = await readBoundedBytes(request, maxBytes, oversizeMessage);
+  if (body instanceof Response) return body;
+  return { body, contentType: request.headers.get("content-type") ?? "" };
 }
 
 export interface ReadBoundedJsonOk {
@@ -545,6 +556,11 @@ export async function forwardBffRequest(
     extractForwardedClientHeaders(request),
   )) {
     headers.set(key, value);
+  }
+  if (config.extraHeaders) {
+    for (const [key, value] of Object.entries(config.extraHeaders)) {
+      headers.set(key, value);
+    }
   }
 
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
