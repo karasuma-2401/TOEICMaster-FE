@@ -72,7 +72,7 @@ describe("Admin Speaking BFF proxy", () => {
     ]);
   });
 
-  describe("Part 2 image upload", () => {
+  describe("Image upload", () => {
     const url = "http://localhost/api/admin/speaking/media/images";
     const upload = (headers: Record<string, string>, body: string) =>
       new NextRequest(url, {
@@ -159,19 +159,7 @@ describe("Admin Speaking BFF proxy", () => {
     });
   });
 
-  it("no longer exposes the removed Excel import route", async () => {
-    const response = await forwardAdminSpeaking(
-      new NextRequest("http://localhost/api/admin/speaking/tests/import", {
-        method: "POST",
-        headers: { Cookie: cookie("ADMIN"), Origin: "http://localhost" },
-      }),
-      ["tests", "import"],
-      "POST",
-    );
-    expect(response.status).toBe(404);
-  });
-
-  it("only allows known paths and methods", async () => {
+  it("only allows known paths and methods (including rejecting removed tests/import)", async () => {
     const request = new NextRequest("http://localhost/x", {
       headers: { Cookie: cookie("ADMIN") },
     });
@@ -180,6 +168,21 @@ describe("Admin Speaking BFF proxy", () => {
     );
     expect(
       (await forwardAdminSpeaking(request, ["summary"], "DELETE")).status,
+    ).toBe(404);
+    expect(
+      (
+        await forwardAdminSpeaking(
+          new NextRequest("http://localhost/api/admin/speaking/tests/import", {
+            method: "POST",
+            headers: {
+              Cookie: cookie("ADMIN"),
+              Origin: "http://localhost",
+            },
+          }),
+          ["tests", "import"],
+          "POST",
+        )
+      ).status,
     ).toBe(404);
   });
 });

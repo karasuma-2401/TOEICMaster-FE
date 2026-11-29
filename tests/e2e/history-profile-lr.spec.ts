@@ -780,7 +780,9 @@ test.describe("History, Profile, and L&R Flow", () => {
       localStorage.setItem("toeicmaster-review-audio-rate", "1.2");
     });
     await page.goto(`/exams/lr/attempts/${ATTEMPT_LR}/review`);
-    await expect(page.getByRole("tab", { name: /Incorrect/ })).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: /^Incorrect \(/ }),
+    ).toBeVisible();
     await expect(page.getByText("Correct answer")).toBeVisible();
     await expect(page.getByText("Your choice")).toBeVisible();
     await expect(page.getByTestId("lr-review-audio-speed")).toHaveValue("1.2");
@@ -836,7 +838,11 @@ test.describe("History, Profile, and L&R Flow", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
 
     await page.route("**/api/auth/session", async (route) => {
-      await route.fulfill({ status: 401, body: "{}" });
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ status: "guest" }),
+      });
     });
     await page.route("**/api/lr/exams/lr", async (route) => {
       await route.fulfill({ status: 401, body: "{}" });

@@ -59,7 +59,7 @@ describe("UsersTable", () => {
     const checkbox = screen.getByRole("checkbox", {
       name: "Select Nguyen Minh Anh",
     });
-    expect(checkbox).toHaveClass("size-5");
+    expect(checkbox).toHaveClass("size-4.5");
     expect(checkbox.closest("label")).toHaveClass("size-11");
     expect(
       screen.getByRole("button", { name: "Actions for Nguyen Minh Anh" }),

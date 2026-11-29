@@ -311,7 +311,24 @@ export async function drive(runId, featureName = "flashcards") {
     fs.writeFileSync(path.join(evidenceDir, "auth-summary.txt"), "Login page validated client-side error states.", "utf8");
     log(`Saved screenshot to ${screenshotPath}`);
   } else if (featureName === "listening-reading") {
-    log("Mocking BFF /api/lr/** endpoints (backend not running)");
+    log("Mocking BFF /api/auth/session and /api/lr/** endpoints (backend not running)");
+    // AttemptHistorySection reads the session first; guests never fetch history.
+    await page.route("**/api/auth/session", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "authenticated",
+          user: {
+            id: "verify-learner-01",
+            displayName: "Verify Learner",
+            email: "learner@toeicmaster.local",
+            role: "USER",
+          },
+        }),
+      });
+    });
+
     await page.route("**/api/lr/exams/lr", async (route) => {
       await route.fulfill({
         status: 200,
@@ -369,7 +386,7 @@ export async function drive(runId, featureName = "flashcards") {
       path.join(evidenceDir, "lr-summary.txt"),
       [
         "Listening & Reading library page settled with mocked BFF responses (BE not running).",
-        "Mocked endpoints: GET /api/lr/exams/lr (2 published tests), GET /api/lr/exam-attempts/history (empty attempt history).",
+        "Mocked endpoints: GET /api/auth/session (authenticated learner), GET /api/lr/exams/lr (2 published tests), GET /api/lr/exam-attempts/history (empty attempt history).",
         "Verified rendered test cards and settled empty attempt history section (no loading spinners).",
       ].join("\n"),
       "utf8",

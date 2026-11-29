@@ -32,7 +32,13 @@ async function mockSpeakingAdmin(page: Page) {
     }
     if (path === "tests")
       return route.fulfill({
-        json: pageDto([testListItemDto(), testListItemDto({ code: "SPK-2" })]),
+        json: pageDto([
+          testListItemDto(),
+          testListItemDto({
+            id: "10000000-0000-0000-0000-000000000002",
+            code: "SPK-2",
+          }),
+        ]),
       });
     return route.fulfill({ status: 404, json: { title: "Not mocked" } });
   });
