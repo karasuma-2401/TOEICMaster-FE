@@ -291,7 +291,7 @@ export function LoginPanel({
         </Link>
       </p>
       <p className="mt-7 text-center text-[9px] text-[var(--tm-ink-subtle)]">
-        © 2025 TOEICMaster. Learn languages, open up the world.
+        © 2026 TOEICMaster. Learn languages, open up the world.
       </p>
     </section>
   );

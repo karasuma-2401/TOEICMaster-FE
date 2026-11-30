@@ -5,6 +5,7 @@ import {
   type AdminUserSortField,
   type SortDirection,
 } from "@/features/admin/users";
+import { UserActionsMenu, type UserMenuAction } from "./users-dialogs";
 import { UserRoleChip } from "./user-role-chip";
 import { UserStatusChip } from "./user-status-chip";
 
@@ -15,6 +16,7 @@ interface UsersTableProps {
   onSelectionChange: (id: string, selected: boolean) => void;
   onSelectAll: (selected: boolean) => void;
   onSort: (field: AdminUserSortField) => void;
+  onAction?: (user: AdminUser, action: UserMenuAction) => void;
 }
 
 const columns: { label: string; field?: AdminUserSortField }[] = [
@@ -32,6 +34,7 @@ export function UsersTable({
   onSelectionChange,
   onSelectAll,
   onSort,
+  onAction,
 }: UsersTableProps) {
   const allSelected =
     users.length > 0 && users.every((user) => selectedIds.has(user.id));
@@ -149,15 +152,10 @@ export function UsersTable({
                 {formatAdminUserDate(user.createdAt)}
               </td>
               <td className="px-4 py-3 text-right">
-                <button
-                  aria-label={`Actions for ${user.fullName}`}
-                  className="size-9 rounded-lg text-lg text-[var(--admin-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-ink)] focus-visible:outline-2 focus-visible:outline-[var(--admin-brand-red)]"
-                  disabled
-                  title="Detailed actions will be available in the next step"
-                  type="button"
-                >
-                  •••
-                </button>
+                <UserActionsMenu
+                  onSelect={(action) => onAction?.(user, action)}
+                  user={user}
+                />
               </td>
             </tr>
           ))}

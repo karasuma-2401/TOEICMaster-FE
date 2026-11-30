@@ -352,7 +352,7 @@ function ExerciseBank({
                         {definition.vietnamese}
                       </p>
                     </div>
-                    <span className="text-xs font-bold text-[var(--admin-brand-orange)]">
+                    <span className="shrink-0 whitespace-nowrap text-xs font-bold text-[var(--admin-brand-orange)]">
                       {(metrics?.questionCount ?? 0).toLocaleString("vi-VN")}{" "}
                       questions
                     </span>
