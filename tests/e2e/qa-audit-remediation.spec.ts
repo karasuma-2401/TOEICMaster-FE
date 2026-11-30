@@ -5,6 +5,7 @@ import {
   assertNoHorizontalOverflow,
   attachConsoleAndNetworkHygiene,
 } from "./helpers/geometry-hygiene";
+import { loginAsAdmin } from "./admin-writing-helpers";
 
 const SCREENSHOT_DIR = process.env.PIPELINE_SCREENSHOTS_DIR
   ? path.resolve(process.env.PIPELINE_SCREENSHOTS_DIR)
@@ -447,12 +448,10 @@ test.describe("QA Audit Critical & High Remediation E2E", () => {
   });
 
   test("AC 1: DataBankCenter modal uses Radix Dialog with focus trap, Escape close, and opener focus restoration", async ({
+    context,
     page,
   }) => {
-    test.skip(
-      process.env.ADMIN_PREVIEW !== "true",
-      "Requires ADMIN_PREVIEW=true to access /admin/exams without backend admin login",
-    );
+    await loginAsAdmin(context);
     await stubPing(page);
     const hygiene = attachConsoleAndNetworkHygiene(page);
 

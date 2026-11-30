@@ -114,7 +114,7 @@ describe("Admin Speaking BFF proxy", () => {
         ["media", "images"],
         "POST",
       );
-      const tooLarge = await forwardAdminSpeaking(
+      const declaredTooLarge = await forwardAdminSpeaking(
         upload(
           {
             "Content-Type": "multipart/form-data; boundary=x",
@@ -125,9 +125,19 @@ describe("Admin Speaking BFF proxy", () => {
         ["media", "images"],
         "POST",
       );
+      // No Content-Length: the streamed reader must still stop at the cap.
+      const streamedTooLarge = await forwardAdminSpeaking(
+        upload(
+          { "Content-Type": "multipart/form-data; boundary=x" },
+          "x".repeat(imageUploadLimit + 1),
+        ),
+        ["media", "images"],
+        "POST",
+      );
 
       expect(notMultipart.status).toBe(400);
-      expect(tooLarge.status).toBe(413);
+      expect(declaredTooLarge.status).toBe(413);
+      expect(streamedTooLarge.status).toBe(413);
       expect(backendFetch).not.toHaveBeenCalled();
     });
 
