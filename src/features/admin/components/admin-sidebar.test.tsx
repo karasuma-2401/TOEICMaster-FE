@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminSidebar } from "./admin-sidebar";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/admin/users" }));
+const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
+vi.mock("next/navigation", () => ({ usePathname }));
 vi.mock("next/link", () => ({
   default: ({ children, href, ...props }: React.ComponentProps<"a">) => (
     <a href={href} {...props}>
@@ -23,6 +24,7 @@ describe("AdminSidebar", () => {
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
+    usePathname.mockReturnValue("/admin/users");
   });
 
   it("marks the current admin section and offers the collapse control", () => {
@@ -42,7 +44,15 @@ describe("AdminSidebar", () => {
       "href",
       "/admin/exams",
     );
-    expect(screen.getByRole("button", { name: /Activity Log/ })).toBeDisabled();
+    expect(screen.queryByTitle("Coming soon")).not.toBeInTheDocument();
+  });
+
+  it("links to and highlights AI Costs when active", () => {
+    usePathname.mockReturnValue("/admin/ai-costs");
+    render(<AdminSidebar {...props} isCollapsed />);
+    const link = screen.getByRole("link", { name: "AI Costs" });
+    expect(link).toHaveAttribute("href", "/admin/ai-costs");
+    expect(link).toHaveAttribute("aria-current", "page");
   });
 
   it("closes the mobile menu when its backdrop is selected", () => {

@@ -1,4 +1,235 @@
 export interface paths {
+    "/api/v1/admin/ai-costs/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    attemptId?: string;
+                    feature?: components["schemas"]["AiUsageFeature"];
+                    fromUtc?: string;
+                    model?: string;
+                    page?: number;
+                    pageSize?: number;
+                    provider?: components["schemas"]["AiProvider"];
+                    status?: components["schemas"]["AiUsageStatus"];
+                    toUtc?: string;
+                    userId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAiUsageLogPageDto"];
+                        "text/json": components["schemas"]["AdminAiUsageLogPageDto"];
+                        "text/plain": components["schemas"]["AdminAiUsageLogPageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-costs/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    feature?: components["schemas"]["AiUsageFeature"];
+                    fromUtc?: string;
+                    provider?: components["schemas"]["AiProvider"];
+                    toUtc?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAiCostSummaryDto"];
+                        "text/json": components["schemas"]["AdminAiCostSummaryDto"];
+                        "text/plain": components["schemas"]["AdminAiCostSummaryDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-costs/trends/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    feature?: components["schemas"]["AiUsageFeature"];
+                    fromUtc?: string;
+                    provider?: components["schemas"]["AiProvider"];
+                    toUtc?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAiCostDailyTrendDto"];
+                        "text/json": components["schemas"]["AdminAiCostDailyTrendDto"];
+                        "text/plain": components["schemas"]["AdminAiCostDailyTrendDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/exam-media/images": {
         parameters: {
             query?: never;
@@ -1586,6 +1817,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/lr-exercise-bank/media/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrExerciseMediaUploadDto"];
+                        "text/json": components["schemas"]["LrExerciseMediaUploadDto"];
+                        "text/plain": components["schemas"]["LrExerciseMediaUploadDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/lr-exercise-bank/parts/{part}/imports": {
         parameters: {
             query?: never;
@@ -1726,6 +2014,85 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/lr-exercise-bank/parts/{part}/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    part: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/*+json": components["schemas"]["LrExerciseItemMediaInput"];
+                    "application/json": components["schemas"]["LrExerciseItemMediaInput"];
+                    "text/json": components["schemas"]["LrExerciseItemMediaInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LrExerciseItemDto"];
+                        "text/json": components["schemas"]["LrExerciseItemDto"];
+                        "text/plain": components["schemas"]["LrExerciseItemDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/admin/lr-exercise-bank/summary": {
@@ -9031,6 +9398,127 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminAiCostDailyPointDto: {
+            /** Format: double */
+            azureAudioMinutes: number;
+            /** Format: double */
+            azureSpeechCostUsd: number;
+            /** Format: date */
+            date: string;
+            /** Format: int32 */
+            failedOrRetriedCalls: number;
+            /** Format: double */
+            geminiCostUsd: number;
+            /** Format: int64 */
+            geminiTotalTokens: number;
+            /** Format: int32 */
+            totalCalls: number;
+            /** Format: double */
+            totalEstimatedCostUsd: number;
+        };
+        AdminAiCostDailyTrendDto: {
+            /** Format: date-time */
+            fromUtc: string;
+            points: components["schemas"]["AdminAiCostDailyPointDto"][];
+            /** Format: date-time */
+            toUtc: string;
+        };
+        AdminAiCostSummaryDto: {
+            /** Format: double */
+            averageLatencyMs: number;
+            /** Format: double */
+            azureAudioMinutes: number;
+            /** Format: double */
+            azureAudioSeconds: number;
+            /** Format: double */
+            azureSpeechCostUsd: number;
+            /** Format: int32 */
+            failedCalls: number;
+            /** Format: double */
+            failureRetryRate: number;
+            featureBreakdown: components["schemas"]["AdminAiFeatureBreakdownDto"][];
+            /** Format: date-time */
+            fromUtc: string;
+            /** Format: double */
+            geminiCostUsd: number;
+            /** Format: int64 */
+            geminiInputTokens: number;
+            /** Format: int64 */
+            geminiOutputTokens: number;
+            /** Format: int64 */
+            geminiTotalTokens: number;
+            /** Format: int32 */
+            retriedCalls: number;
+            /** Format: int32 */
+            succeededCalls: number;
+            /** Format: int32 */
+            totalCalls: number;
+            /** Format: double */
+            totalEstimatedCostUsd: number;
+            /** Format: date-time */
+            toUtc: string;
+        };
+        AdminAiFeatureBreakdownDto: {
+            /** Format: double */
+            audioSeconds: number;
+            /** Format: double */
+            estimatedCostUsd: number;
+            /** Format: int32 */
+            failedCalls: number;
+            feature: components["schemas"]["AiUsageFeature"];
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            provider: components["schemas"]["AiProvider"];
+            /** Format: int32 */
+            retriedCalls: number;
+            /** Format: int32 */
+            succeededCalls: number;
+            /** Format: int32 */
+            totalCalls: number;
+            /** Format: int64 */
+            totalTokens: number;
+        };
+        AdminAiUsageLogItemDto: {
+            /** Format: uuid */
+            attemptId: null | string;
+            /** Format: double */
+            audioDurationSeconds: null | number;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: double */
+            estimatedCostUsd: number;
+            failureCode: null | string;
+            feature: components["schemas"]["AiUsageFeature"];
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            inputTokens: null | number;
+            /** Format: int32 */
+            latencyMs: number;
+            model: string;
+            /** Format: int32 */
+            outputTokens: null | number;
+            provider: components["schemas"]["AiProvider"];
+            status: components["schemas"]["AiUsageStatus"];
+            /** Format: int32 */
+            totalTokens: null | number;
+            userEmail: null | string;
+            /** Format: uuid */
+            userId: null | string;
+        };
+        AdminAiUsageLogPageDto: {
+            items: components["schemas"]["AdminAiUsageLogItemDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalItems: number;
+            /** Format: int32 */
+            totalPages: number;
+        };
         AdminExamContextBlockDto: {
             altText: null | string;
             /** Format: uuid */
@@ -9078,6 +9566,12 @@ export interface components {
             /** Format: int32 */
             totalUsers: number;
         };
+        /** @enum {string} */
+        AiProvider: "Gemini" | "AzureSpeech";
+        /** @enum {string} */
+        AiUsageFeature: "WritingEvaluation" | "SpeakingSpeech" | "SpeakingLanguage" | "Pronunciation";
+        /** @enum {string} */
+        AiUsageStatus: "Succeeded" | "Retried" | "Failed";
         AuthenticatedUserResponse: {
             displayName: string;
             email: string;
@@ -9377,15 +9871,6 @@ export interface components {
         };
         /** @enum {string} */
         ExamBlockType: "Single" | "Group";
-        ExamContextBlockDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            imageAssetId: null | string;
-            /** Format: int32 */
-            ordinal: number;
-            text: null | string;
-        };
         ExamContextBlockRequest: {
             altText: null | string;
             /** Format: uuid */
@@ -9832,6 +10317,13 @@ export interface components {
             status: string;
             topic: string;
         };
+        LrExerciseItemMediaInput: {
+            audioUrl: null | string;
+            imageUrl: null | string;
+            status: string;
+            /** Format: int32 */
+            version: number;
+        };
         LrExerciseItemPageDto: {
             items: components["schemas"]["LrExerciseItemDto"][];
             /** Format: int32 */
@@ -9842,6 +10334,9 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        LrExerciseMediaUploadDto: {
+            key: string;
         };
         LrExercisePartSummaryDto: {
             /** Format: int32 */
