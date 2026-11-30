@@ -257,12 +257,18 @@ export function AdminSearchField({
   value,
   onChange,
   suggestions,
+  testId,
+  maxLength,
+  touchSize = false,
 }: {
   label: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
   suggestions?: SearchSuggestion[];
+  testId?: string;
+  maxLength?: number;
+  touchSize?: boolean;
 }) {
   return (
     <SearchSuggestions
@@ -279,7 +285,9 @@ export function AdminSearchField({
           <input
             {...input}
             aria-label={label}
-            className="h-9 w-full appearance-none rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] pl-8 pr-8 text-[13px] text-[var(--admin-ink)] outline-none transition placeholder:text-[var(--admin-muted)] hover:border-[#c9bdb1] focus:border-[var(--admin-ink-soft)] [&::-webkit-search-cancel-button]:appearance-none"
+            data-testid={testId}
+            maxLength={maxLength}
+            className={`${touchSize ? "h-11 sm:h-9" : "h-9"} w-full appearance-none rounded-lg border border-[var(--admin-border)] bg-[var(--admin-surface)] pl-8 pr-8 text-[13px] text-[var(--admin-ink)] outline-none transition placeholder:text-[var(--admin-muted)] hover:border-[#c9bdb1] focus:border-[var(--admin-ink-soft)] [&::-webkit-search-cancel-button]:appearance-none`}
             onChange={(event) => onChange(event.target.value)}
             placeholder={placeholder}
             type="search"
@@ -325,6 +333,7 @@ export function AdminFilterSelect<T extends string>({
   onChange,
   disabled = false,
   variant = "filter",
+  testId,
 }: {
   label?: string;
   ariaLabel: string;
@@ -335,8 +344,9 @@ export function AdminFilterSelect<T extends string>({
   options: AdminFilterOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  testId?: string;
   /** `field` fills a form column at input height. */
-  variant?: "filter" | "field";
+  variant?: "filter" | "field" | "native";
 }) {
   const choices =
     allValue === undefined
@@ -397,6 +407,30 @@ export function AdminFilterSelect<T extends string>({
     }
   };
 
+  if (variant === "native") {
+    return (
+      <select
+        aria-label={ariaLabel}
+        className={`h-11 min-w-11 max-w-full cursor-pointer rounded-lg border border-(--admin-border) bg-(--admin-surface) px-2.5 text-[13px] font-medium text-(--admin-ink) sm:h-9 ${adminFocus}`}
+        data-testid={testId}
+        disabled={disabled}
+        onChange={(event) => {
+          const selected = choices.find(
+            (choice) => choice.value === event.target.value,
+          );
+          if (selected) onChange(selected.value);
+        }}
+        value={value}
+      >
+        {choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
   return (
     <div className={field ? "mt-1.5 w-full" : "shrink-0"}>
       <button
@@ -404,6 +438,7 @@ export function AdminFilterSelect<T extends string>({
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={`${ariaLabel}: ${current}`}
+        data-testid={testId}
         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] transition disabled:cursor-not-allowed disabled:opacity-60 ${field ? "h-11 w-full justify-between font-normal" : "h-9"} ${adminFocus} ${filtered ? "border-[var(--admin-ink-soft)] bg-[var(--admin-surface-muted)]" : "border-[var(--admin-border)] bg-[var(--admin-surface)] hover:border-[#c9bdb1]"}`}
         onClick={() => (open ? close(false) : setOpen(true))}
         onKeyDown={(event) => {
