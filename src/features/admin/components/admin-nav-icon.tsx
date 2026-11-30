@@ -1,14 +1,9 @@
 import type { ReactNode } from "react";
+import type { adminNavigation } from "@/features/admin/navigation";
 
-const paths: Record<string, ReactNode> = {
-  "/admin/overview": (
-    <>
-      <rect height="7" rx="1" width="7" x="3" y="3" />
-      <rect height="7" rx="1" width="7" x="14" y="3" />
-      <rect height="7" rx="1" width="7" x="14" y="14" />
-      <rect height="7" rx="1" width="7" x="3" y="14" />
-    </>
-  ),
+type AdminHref = (typeof adminNavigation)[number]["href"];
+
+const paths: Record<AdminHref, ReactNode> = {
   "/admin/users": (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -29,22 +24,11 @@ const paths: Record<string, ReactNode> = {
       <path d="M8 7h8M8 11h6" />
     </>
   ),
-  "/admin/activity": (
-    <>
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 6v6l4 2" />
-    </>
-  ),
-  "/admin/settings": (
-    <>
-      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
-      <path d="M2 14h4M10 8h4M18 16h4" />
-    </>
-  ),
+  "/admin/ai-costs": <path d="M3 3v18h18M8 16v-3m5 3V8m5 8V5" />,
 };
 
 /** Line icon for one sidebar destination. */
-export function AdminNavIcon({ href }: { href: string }) {
+export function AdminNavIcon({ href }: { href: AdminHref }) {
   return (
     <svg
       aria-hidden="true"
