@@ -1,21 +1,12 @@
 export const adminNavigation = [
   {
-    label: "Overview",
-    icon: "▦",
-    href: "/admin/overview",
-    description: "System overview",
-    enabled: false,
-  },
-  {
     label: "Users",
-    icon: "◉",
     href: "/admin/users",
     description: "Manage TOEICMaster accounts",
     enabled: true,
   },
   {
     label: "Data Bank",
-    icon: "▤",
     href: "/admin/exams",
     description: "Manage TOEIC exercise bank and exams",
     enabled: true,
@@ -23,25 +14,17 @@ export const adminNavigation = [
   },
   {
     label: "Knowledge",
-    icon: "✎",
     href: "/admin/knowledge",
     description: "Manage knowledge articles, categories, and image library",
     enabled: true,
     matches: ["/admin/knowledge"],
   },
   {
-    label: "Activity Log",
-    icon: "◷",
-    href: "/admin/activity",
-    description: "Monitor administrative activity",
-    enabled: false,
-  },
-  {
-    label: "System Settings",
-    icon: "⚙",
-    href: "/admin/settings",
-    description: "System configuration",
-    enabled: false,
+    label: "AI Costs",
+    href: "/admin/ai-costs",
+    description: "Monitor Gemini and Azure Speech usage and estimated costs",
+    enabled: true,
+    matches: ["/admin/ai-costs"],
   },
 ] as const;
 

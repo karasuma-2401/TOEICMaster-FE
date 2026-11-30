@@ -7,6 +7,7 @@ import {
   adminNavigation,
   getAdminNavigationItem,
 } from "@/features/admin/navigation";
+import { AdminNavIcon } from "./admin-nav-icon";
 
 interface AdminSidebarProps {
   isCollapsed: boolean;
@@ -75,9 +76,10 @@ export function AdminSidebar({
           <div className="space-y-1">
             {adminNavigation.map((item) => {
               const current = activeItem?.href === item.href;
-              return item.enabled ? (
+              return (
                 <Link
                   aria-current={current ? "page" : undefined}
+                  aria-label={isCollapsed ? item.label : undefined}
                   className={`relative flex min-h-10 items-center gap-2 rounded-md px-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-brand-red)] ${
                     current
                       ? "bg-[var(--admin-nav-active)] font-semibold text-[var(--admin-ink)]"
@@ -88,39 +90,9 @@ export function AdminSidebar({
                   onClick={onCloseMobile}
                   title={isCollapsed ? item.label : undefined}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-5 place-items-center text-base"
-                  >
-                    {item.icon}
-                  </span>
+                  <AdminNavIcon href={item.href} />
                   {!isCollapsed && <span>{item.label}</span>}
                 </Link>
-              ) : (
-                <button
-                  className="flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-normal text-[var(--admin-muted)] opacity-70"
-                  disabled
-                  key={item.label}
-                  title="Coming soon"
-                  type="button"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="grid size-5 place-items-center text-base"
-                  >
-                    {item.icon}
-                  </span>
-                  {!isCollapsed && (
-                    <>
-                      <span className="flex-1 whitespace-nowrap">
-                        {item.label}
-                      </span>
-                      <span className="rounded-full bg-[var(--admin-surface-muted)] whitespace-nowrap px-1.5 py-0.5 text-[11px] font-semibold">
-                        Soon
-                      </span>
-                    </>
-                  )}
-                </button>
               );
             })}
           </div>

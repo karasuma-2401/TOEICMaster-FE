@@ -7,6 +7,14 @@ import type { MediaOwnerKind } from "@/features/admin/exam-api";
 import type { ReadingContext } from "@/features/admin/exam-management";
 import type { LrAttemptStatus } from "@/features/lr-exam/api";
 import type {
+  AdminAiCostDailyTrendDto,
+  AdminAiCostSummaryDto,
+  AdminAiUsageLogPageDto,
+  AiProvider,
+  AiUsageFeature,
+  AiUsageStatus,
+} from "@/features/admin/ai-costs/types";
+import type {
   AdminUser,
   AdminUsersResponse,
   AdminUsersStats,
@@ -58,6 +66,102 @@ interface OpenApiOperation {
 }
 
 describe("generated OpenAPI contract", () => {
+  it("keeps AI cost operations, DTOs, and enums in the generated contract", async () => {
+    type Summary = paths["/api/v1/admin/ai-costs/summary"]["get"];
+    type Daily = paths["/api/v1/admin/ai-costs/trends/daily"]["get"];
+    type Logs = paths["/api/v1/admin/ai-costs/logs"]["get"];
+    expectTypeOf<
+      Summary["responses"][200]["content"]["application/json"]
+    >().toEqualTypeOf<AdminAiCostSummaryDto>();
+    expectTypeOf<
+      Daily["responses"][200]["content"]["application/json"]
+    >().toEqualTypeOf<AdminAiCostDailyTrendDto>();
+    expectTypeOf<
+      Logs["responses"][200]["content"]["application/json"]
+    >().toEqualTypeOf<AdminAiUsageLogPageDto>();
+    expectTypeOf<AiProvider>().toEqualTypeOf<"Gemini" | "AzureSpeech">();
+    expectTypeOf<AiUsageFeature>().toEqualTypeOf<
+      | "WritingEvaluation"
+      | "SpeakingSpeech"
+      | "SpeakingLanguage"
+      | "Pronunciation"
+    >();
+    expectTypeOf<AiUsageStatus>().toEqualTypeOf<
+      "Succeeded" | "Retried" | "Failed"
+    >();
+    expectTypeOf<
+      AdminAiCostSummaryDto["featureBreakdown"][number]
+    >().toEqualTypeOf<components["schemas"]["AdminAiFeatureBreakdownDto"]>();
+    expectTypeOf<AdminAiCostDailyTrendDto["points"][number]>().toEqualTypeOf<
+      components["schemas"]["AdminAiCostDailyPointDto"]
+    >();
+    expectTypeOf<AdminAiUsageLogPageDto["items"][number]>().toEqualTypeOf<
+      components["schemas"]["AdminAiUsageLogItemDto"]
+    >();
+
+    const snapshot = JSON.parse(
+      await readFile(
+        new URL(
+          "../../docs/contracts/openapi.json",
+          new URL("../", import.meta.url),
+        ),
+        "utf8",
+      ),
+    ) as {
+      paths: Record<string, { get?: OpenApiOperation }>;
+      components: { schemas: Record<string, unknown> };
+    };
+    for (const schema of [
+      "AdminAiCostSummaryDto",
+      "AdminAiFeatureBreakdownDto",
+      "AdminAiCostDailyTrendDto",
+      "AdminAiCostDailyPointDto",
+      "AdminAiUsageLogPageDto",
+      "AdminAiUsageLogItemDto",
+      "AiProvider",
+      "AiUsageFeature",
+      "AiUsageStatus",
+    ]) {
+      expect(snapshot.components.schemas).toHaveProperty(schema);
+    }
+    const common = ["fromUtc", "toUtc", "provider", "feature"];
+    for (const { route, dto, parameters } of [
+      { route: "summary", dto: "AdminAiCostSummaryDto", parameters: common },
+      {
+        route: "trends/daily",
+        dto: "AdminAiCostDailyTrendDto",
+        parameters: common,
+      },
+      {
+        route: "logs",
+        dto: "AdminAiUsageLogPageDto",
+        parameters: [
+          ...common,
+          "status",
+          "model",
+          "userId",
+          "attemptId",
+          "page",
+          "pageSize",
+        ],
+      },
+    ]) {
+      const get = snapshot.paths[`/api/v1/admin/ai-costs/${route}`]?.get;
+      expect(
+        get?.parameters?.map(({ name, in: location }) => [name, location]),
+      ).toEqual(parameters.map((name) => [name, "query"]));
+      expect(Object.keys(get?.responses ?? {})).toEqual([
+        "200",
+        "400",
+        "401",
+        "403",
+      ]);
+      expect(
+        get?.responses?.["200"].content?.["application/json"].schema?.$ref,
+      ).toBe(`#/components/schemas/${dto}`);
+    }
+  });
+
   it("preserves PascalCase Exam enum unions and FE compatibility", () => {
     expectTypeOf<
       Equal<ExamRevisionStatus, "Draft" | "Published" | "Superseded">
