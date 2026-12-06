@@ -9,6 +9,7 @@ import {
   type LrPracticeSubmitResultApi,
 } from "@/features/lr-exam/api";
 import { UserMenu } from "@/features/user/components/user-menu";
+import { ReadingPracticePassage } from "./reading-practice-passage";
 
 type Skill = "listening" | "reading";
 
@@ -231,7 +232,14 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
               </section>
             )}
 
-            {detail.context && (
+            {detail.context && skill === "reading" && (
+              <ReadingPracticePassage
+                context={detail.context}
+                part={detail.part}
+              />
+            )}
+
+            {detail.context && skill === "listening" && (
               <section className="mb-6 whitespace-pre-wrap rounded-xl border border-[var(--tm-border)] bg-[var(--tm-surface)] p-6">
                 <h2 className="mb-3 font-semibold text-[var(--tm-ink)]">
                   Passage
