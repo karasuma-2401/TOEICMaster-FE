@@ -78,7 +78,7 @@ function sanitizeDeck(raw: unknown): FlashcardDeck | null {
   const cards = raw.cards
     .map(sanitizeCard)
     .filter((card): card is FlashcardItem => card !== null);
-  if (cards.length === 0) return null;
+  if (raw.cards.length > 0 && cards.length === 0) return null;
 
   return {
     id: raw.id,

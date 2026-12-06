@@ -1,6 +1,6 @@
 "use client";
 
-import { Star, Volume2 } from "lucide-react";
+import { Pencil, Star, Trash2, Volume2 } from "lucide-react";
 import { useWordSpeech } from "@/features/pronunciation/hooks/use-word-speech";
 import { focusRing } from "@/shared/components/practice/styles";
 import { getCardStatus, isCardStarred } from "../storage";
@@ -10,11 +10,15 @@ export function FlashcardWordList({
   cards,
   progress,
   onRateCard,
+  onEditCard,
+  onDeleteCard,
   onToggleStar,
 }: {
   cards: readonly FlashcardItem[];
   progress: Record<string, CardProgressRecord>;
   onRateCard: (cardId: string, status: CardMastery) => void;
+  onEditCard?: (card: FlashcardItem) => void;
+  onDeleteCard?: (card: FlashcardItem) => void;
   onToggleStar: (cardId: string) => void;
 }) {
   const { supported: speechSupported, speak } = useWordSpeech();
@@ -32,6 +36,16 @@ export function FlashcardWordList({
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--tm-border)]">
+            {cards.length === 0 && (
+              <tr>
+                <td
+                  className="px-5 py-6 text-[var(--tm-ink-muted)]"
+                  colSpan={4}
+                >
+                  No words in this deck yet.
+                </td>
+              </tr>
+            )}
             {cards.map((card) => {
               const status = getCardStatus(progress, card.id);
               const starred = isCardStarred(progress, card.id);
@@ -88,6 +102,26 @@ export function FlashcardWordList({
 
                   <td className="px-4 py-4 align-top text-right">
                     <div className="inline-flex items-center gap-1.5">
+                      {onEditCard && (
+                        <button
+                          aria-label={`Edit ${card.term}`}
+                          className={`grid size-9 cursor-pointer place-items-center rounded-lg border border-[var(--tm-border)] text-[var(--tm-ink-muted)] hover:text-[var(--tm-brand)] ${focusRing}`}
+                          onClick={() => onEditCard(card)}
+                          type="button"
+                        >
+                          <Pencil aria-hidden="true" className="size-4" />
+                        </button>
+                      )}
+                      {onDeleteCard && (
+                        <button
+                          aria-label={`Delete ${card.term}`}
+                          className={`grid size-9 cursor-pointer place-items-center rounded-lg border border-[var(--tm-border)] text-[var(--tm-ink-muted)] hover:text-[var(--tm-danger)] ${focusRing}`}
+                          onClick={() => onDeleteCard(card)}
+                          type="button"
+                        >
+                          <Trash2 aria-hidden="true" className="size-4" />
+                        </button>
+                      )}
                       {speechSupported && (
                         <button
                           aria-label={`Listen to pronunciation of ${card.term}`}

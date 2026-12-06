@@ -11,15 +11,17 @@ type FlashcardRoute =
   | "deck-by-id"
   | "deck-by-slug"
   | "deck-cards"
+  | "deck-card"
   | "deck-match-records"
   | "deck-progress"
   | "card-progress";
 
 const ROUTE_METHODS: Record<FlashcardRoute, readonly FlashcardMethod[]> = {
   decks: ["GET", "POST"],
-  "deck-by-id": ["DELETE"],
+  "deck-by-id": ["PUT", "DELETE"],
   "deck-by-slug": ["GET"],
   "deck-cards": ["POST"],
+  "deck-card": ["PUT", "DELETE"],
   "deck-match-records": ["POST"],
   "deck-progress": ["DELETE"],
   "card-progress": ["PUT"],
@@ -32,6 +34,15 @@ function classifyPath(segments: string[]): FlashcardRoute | null {
   if (segments.length === 2 && resourceName === "decks") {
     if (isGuid(identifier)) return "deck-by-id";
     return DECK_SLUG.test(identifier) ? "deck-by-slug" : null;
+  }
+  if (
+    segments.length === 4 &&
+    resourceName === "decks" &&
+    isGuid(identifier) &&
+    action.toLowerCase() === "cards" &&
+    isGuid(segments[3])
+  ) {
+    return "deck-card";
   }
   if (segments.length !== 3 || !isGuid(identifier)) return null;
   const actionName = action.toLowerCase();

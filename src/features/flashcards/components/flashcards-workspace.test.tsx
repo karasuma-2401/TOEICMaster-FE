@@ -91,6 +91,49 @@ function renderWorkspace(
 }
 
 describe("flashcards workspace account isolation", () => {
+  it("keeps updates to a local deck and preserves it after deleting the last word", async () => {
+    const user = userEvent.setup();
+    const localDeck = { ...remoteDeck, id: "custom-local-deck" };
+    writeFlashcardStore(
+      {
+        progress: { [sampleCard.id]: staleProgress },
+        customDecks: [localDeck],
+      },
+      null,
+    );
+    renderWorkspace(null, localDeck.slug);
+
+    await user.click(await screen.findByRole("button", { name: "Edit deck" }));
+    const title = screen.getByRole("textbox", { name: "Deck title" });
+    await user.clear(title);
+    await user.type(title, "Updated Deck");
+    await user.click(screen.getByRole("button", { name: "Save deck" }));
+    expect(
+      await screen.findByRole("heading", { name: "Updated Deck" }),
+    ).toBeVisible();
+    expect(readFlashcardStore(null).customDecks[0]?.slug).toBe(localDeck.slug);
+
+    await user.click(screen.getByRole("tab", { name: "Word List (1)" }));
+    await user.click(
+      screen.getByRole("button", { name: `Edit ${sampleCard.term}` }),
+    );
+    const term = screen.getByRole("textbox", { name: /English term/i });
+    await user.clear(term);
+    await user.type(term, "revised");
+    await user.click(screen.getByRole("button", { name: "Save word" }));
+    expect(await screen.findByText("revised")).toBeVisible();
+    expect(readFlashcardStore(null).progress[sampleCard.id]).toEqual(
+      staleProgress,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Delete revised" }));
+    await user.click(screen.getByRole("button", { name: "Delete word" }));
+    expect(await screen.findByText("No words in this deck yet.")).toBeVisible();
+    const store = readFlashcardStore(null);
+    expect(store.customDecks[0]?.cards).toEqual([]);
+    expect(store.progress[sampleCard.id]).toBeUndefined();
+  });
+
   it("shows only the current learner's custom decks after account scopes change", async () => {
     for (const learner of ["a", "b"]) {
       writeFlashcardStore(
