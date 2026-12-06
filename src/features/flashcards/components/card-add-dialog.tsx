@@ -12,29 +12,36 @@ import {
   FormField,
   FormInput,
   FormSelect,
+  FormTextarea,
 } from "@/shared/components/ui/form-field";
 import type { CreateFlashcardCardPayload } from "../api";
-import type { CefrLevel } from "../types";
+import type { CefrLevel, FlashcardItem } from "../types";
 
 export function CardAddDialog({
   deckTitle,
   open,
   onOpenChange,
   onAddCard,
+  cardToEdit,
 }: {
   deckTitle: string;
+  cardToEdit?: FlashcardItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAddCard: (payload: CreateFlashcardCardPayload) => Promise<void> | void;
 }) {
-  const [term, setTerm] = useState("");
-  const [meaningVi, setMeaningVi] = useState("");
-  const [phonetic, setPhonetic] = useState("");
-  const [partOfSpeech, setPartOfSpeech] = useState("noun");
-  const [level, setLevel] = useState<CefrLevel>("B2");
-  const [exampleEn, setExampleEn] = useState("");
-  const [exampleVi, setExampleVi] = useState("");
-  const [collocationsText, setCollocationsText] = useState("");
+  const [term, setTerm] = useState(cardToEdit?.term ?? "");
+  const [meaningVi, setMeaningVi] = useState(cardToEdit?.meaningVi ?? "");
+  const [phonetic, setPhonetic] = useState(cardToEdit?.phonetic ?? "");
+  const [partOfSpeech, setPartOfSpeech] = useState(
+    cardToEdit?.partOfSpeech ?? "noun",
+  );
+  const [level, setLevel] = useState<CefrLevel>(cardToEdit?.level ?? "B2");
+  const [exampleEn, setExampleEn] = useState(cardToEdit?.exampleEn ?? "");
+  const [exampleVi, setExampleVi] = useState(cardToEdit?.exampleVi ?? "");
+  const [collocationsText, setCollocationsText] = useState(
+    cardToEdit?.collocations.join("\n") ?? "",
+  );
   const [termError, setTermError] = useState<string | null>(null);
   const [meaningError, setMeaningError] = useState<string | null>(null);
   const [collocationsError, setCollocationsError] = useState<string | null>(
@@ -72,7 +79,7 @@ export function CardAddDialog({
     const cleanTerm = term.trim();
     const cleanMeaning = meaningVi.trim();
     const collocations = collocationsText
-      .split(",")
+      .split(cardToEdit ? "\n" : ",")
       .map((item) => item.trim())
       .filter(Boolean);
 
@@ -115,7 +122,7 @@ export function CardAddDialog({
         exampleEn: exampleEn.trim() || undefined,
         exampleVi: exampleVi.trim() || undefined,
         collocations,
-        toeicPart: "Personal Vocab",
+        toeicPart: cardToEdit?.toeicPart ?? "Personal Vocab",
       });
       reset();
       onOpenChange(false);
@@ -123,7 +130,7 @@ export function CardAddDialog({
       setSubmitError(
         cause instanceof Error
           ? cause.message
-          : "Could not add word to the deck. Please try again.",
+          : "Could not save the word. Please try again.",
       );
       setSubmitting(false);
     }
@@ -140,7 +147,7 @@ export function CardAddDialog({
           <div className="flex items-start justify-between gap-4 border-b border-[var(--tm-border)] px-6 py-5">
             <div>
               <Dialog.Title className="text-xl font-bold text-[var(--tm-ink)]">
-                Add Word to Deck
+                {cardToEdit ? "Edit Word" : "Add Word to Deck"}
               </Dialog.Title>
               <Dialog.Description
                 className="mt-1 text-sm text-[var(--tm-ink-muted)]"
@@ -268,17 +275,24 @@ export function CardAddDialog({
                 <FormField
                   className="sm:col-span-2"
                   error={collocationsError}
-                  label="Collocations (comma-separated)"
+                  label={
+                    cardToEdit
+                      ? "Collocations (one per line)"
+                      : "Collocations (comma-separated)"
+                  }
                 >
-                  <FormInput
+                  <FormTextarea
                     className="min-h-10"
-                    maxLength={500}
+                    maxLength={cardToEdit ? 809 : 500}
                     onChange={(e) => {
                       setCollocationsText(e.target.value);
                       if (collocationsError) setCollocationsError(null);
                     }}
-                    placeholder="issue an invoice, overdue invoice"
-                    type="text"
+                    placeholder={
+                      cardToEdit
+                        ? "One phrase per line"
+                        : "issue an invoice, overdue invoice"
+                    }
                     value={collocationsText}
                   />
                 </FormField>
@@ -309,7 +323,11 @@ export function CardAddDialog({
                 disabled={submitting}
                 type="submit"
               >
-                {submitting ? "Saving…" : "Add to Deck"}
+                {submitting
+                  ? "Saving…"
+                  : cardToEdit
+                    ? "Save word"
+                    : "Add to Deck"}
               </button>
             </div>
           </form>
