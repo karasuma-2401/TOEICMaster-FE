@@ -11,6 +11,7 @@ import {
   HelpCircle,
   Layers,
   List,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -27,6 +28,9 @@ import {
   addFlashcardCardApi,
   createFlashcardDeckApi,
   deleteFlashcardDeckApi,
+  deleteFlashcardCardApi,
+  editFlashcardCardApi,
+  editFlashcardDeckApi,
   getFlashcardWorkspace,
   isServerGuid,
   recordFlashcardMatchApi,
@@ -103,6 +107,13 @@ export function FlashcardsWorkspace({
   const [searchQuery, setSearchQuery] = useState("");
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
+  const [editingDeck, setEditingDeck] = useState<FlashcardDeck | null>(null);
+  const [editingCard, setEditingCard] = useState<FlashcardItem | null>(null);
+  const [pendingDeleteCard, setPendingDeleteCard] =
+    useState<FlashcardItem | null>(null);
+  const [cardDeleteError, setCardDeleteError] = useState<string | null>(null);
+  const [deletingCard, setDeletingCard] = useState(false);
+  const wordListTabRef = useRef<HTMLButtonElement | null>(null);
   const [pendingDeleteDeck, setPendingDeleteDeck] =
     useState<FlashcardDeck | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -394,6 +405,88 @@ export function FlashcardsWorkspace({
     [persistStore],
   );
 
+  const updateDeck = (
+    deck: FlashcardDeck,
+    update: (current: FlashcardDeck) => FlashcardDeck,
+  ) => {
+    const applyUpdate = (decks: FlashcardDeck[]) =>
+      decks.map((item) => (item.id === deck.id ? update(item) : item));
+
+    if (isServerGuid(deck.id)) {
+      setServerDecks((prev) => (prev ? applyUpdate(prev) : prev));
+    } else {
+      persistStore((prev) => ({
+        ...prev,
+        customDecks: applyUpdate(prev.customDecks),
+      }));
+    }
+  };
+
+  const handleEditDeck = async (deck: FlashcardDeck) => {
+    const details = { title: deck.title, description: deck.description };
+    const saved = isServerGuid(deck.id)
+      ? await editFlashcardDeckApi(deck.id, details)
+      : details;
+    updateDeck(deck, (current) => ({
+      ...current,
+      title: saved.title,
+      description: saved.description,
+    }));
+  };
+
+  const handleEditCard = async (
+    deck: FlashcardDeck,
+    card: FlashcardItem,
+    payload: CreateFlashcardCardPayload,
+  ) => {
+    const saved: FlashcardItem = isServerGuid(deck.id)
+      ? await editFlashcardCardApi(deck.id, card.id, payload)
+      : {
+          ...card,
+          ...payload,
+          phonetic: payload.phonetic ?? "",
+          exampleEn: payload.exampleEn ?? "",
+          exampleVi: payload.exampleVi ?? "",
+        };
+    updateDeck(deck, (current) => ({
+      ...current,
+      cards: current.cards.map((item) => (item.id === card.id ? saved : item)),
+    }));
+  };
+
+  const confirmDeleteCard = async (deck: FlashcardDeck) => {
+    if (!pendingDeleteCard || deletingCard) return;
+    const cardId = pendingDeleteCard.id;
+    setDeletingCard(true);
+    setCardDeleteError(null);
+    try {
+      if (isServerGuid(deck.id)) await deleteFlashcardCardApi(deck.id, cardId);
+      progressRequestsRef.current.delete(cardId);
+      updateDeck(deck, (current) => {
+        const cards = current.cards.filter((item) => item.id !== cardId);
+        return {
+          ...current,
+          cards,
+          estimatedMinutes: Math.max(2, Math.ceil(cards.length * 0.8)),
+        };
+      });
+      persistStore((prev) => {
+        const progress = { ...prev.progress };
+        delete progress[cardId];
+        return { ...prev, progress };
+      });
+      setPendingDeleteCard(null);
+    } catch (cause) {
+      setCardDeleteError(
+        cause instanceof Error
+          ? cause.message
+          : "Could not delete this word. Please try again.",
+      );
+    } finally {
+      setDeletingCard(false);
+    }
+  };
+
   const requestDeleteCustomDeck = useCallback(
     (deck: FlashcardDeck, trigger: HTMLButtonElement | null) => {
       deleteTriggerRef.current = trigger;
@@ -527,6 +620,17 @@ export function FlashcardsWorkspace({
 
             {activeDeck.isCustom && (
               <button
+                className={`${secondaryAction} min-h-10 px-3.5 text-xs`}
+                onClick={() => setEditingDeck(activeDeck)}
+                type="button"
+              >
+                <Pencil aria-hidden="true" className="size-3.5" />
+                Edit deck
+              </button>
+            )}
+
+            {activeDeck.isCustom && (
+              <button
                 className={`${primaryAction} min-h-10 px-4 text-xs`}
                 onClick={() => setAddCardDialogOpen(true)}
                 type="button"
@@ -580,6 +684,7 @@ export function FlashcardsWorkspace({
                 }`}
                 key={tab.key}
                 onClick={() => setStudyMode(tab.key)}
+                ref={tab.key === "list" ? wordListTabRef : undefined}
                 role="tab"
                 type="button"
               >
@@ -630,11 +735,69 @@ export function FlashcardsWorkspace({
         {studyMode === "list" && (
           <FlashcardWordList
             cards={activeDeck.cards}
+            onEditCard={activeDeck.isCustom ? setEditingCard : undefined}
+            onDeleteCard={
+              activeDeck.isCustom
+                ? (card) => {
+                    setCardDeleteError(null);
+                    setPendingDeleteCard(card);
+                  }
+                : undefined
+            }
             onRateCard={handleRateCard}
             onToggleStar={handleToggleStar}
             progress={store.progress}
           />
         )}
+
+        {editingDeck && (
+          <DeckCreateDialog
+            deckToEdit={editingDeck}
+            onCreateDeck={handleEditDeck}
+            onOpenChange={(open) => {
+              if (!open) setEditingDeck(null);
+            }}
+            open
+          />
+        )}
+        {editingCard && (
+          <CardAddDialog
+            cardToEdit={editingCard}
+            deckTitle={activeDeck.title}
+            onAddCard={(payload) =>
+              handleEditCard(activeDeck, editingCard, payload)
+            }
+            onOpenChange={(open) => {
+              if (!open) setEditingCard(null);
+            }}
+            open
+          />
+        )}
+        <ConfirmDialog
+          cancelLabel="Cancel"
+          confirmDisabled={deletingCard}
+          confirmLabel={deletingCard ? "Deleting…" : "Delete word"}
+          destructive
+          title="Delete word?"
+          onCancel={() => {
+            if (!deletingCard) setPendingDeleteCard(null);
+          }}
+          onConfirm={() => void confirmDeleteCard(activeDeck)}
+          open={pendingDeleteCard !== null}
+          returnFocusRef={
+            pendingDeleteCard === null ? wordListTabRef : undefined
+          }
+        >
+          <p>
+            Delete <strong>{pendingDeleteCard?.term}</strong> and its study
+            progress?
+          </p>
+          {cardDeleteError && (
+            <p className="mt-3 text-[var(--tm-danger)]" role="alert">
+              {cardDeleteError}
+            </p>
+          )}
+        </ConfirmDialog>
 
         {activeDeck.isCustom && (
           <CardAddDialog

@@ -44,13 +44,15 @@ export function DeckCreateDialog({
   open,
   onOpenChange,
   onCreateDeck,
+  deckToEdit,
 }: {
+  deckToEdit?: FlashcardDeck;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreateDeck: (deck: FlashcardDeck) => Promise<void> | void;
 }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(deckToEdit?.title ?? "");
+  const [description, setDescription] = useState(deckToEdit?.description ?? "");
   const [draftCards, setDraftCards] = useState<DraftCard[]>([
     createEmptyDraft(1),
     createEmptyDraft(2),
@@ -107,20 +109,22 @@ export function DeckCreateDialog({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const cleanTitle = title.trim();
-    const validCards: FlashcardItem[] = draftCards
-      .filter((item) => item.term.trim() && item.meaningVi.trim())
-      .map((item, idx) => ({
-        id: `custom-${Date.now()}-${idx}`,
-        term: item.term.trim(),
-        phonetic: item.phonetic.trim(),
-        partOfSpeech: item.partOfSpeech.trim() || "noun",
-        meaningVi: item.meaningVi.trim(),
-        exampleEn: item.exampleEn.trim(),
-        exampleVi: item.exampleVi.trim(),
-        collocations: [],
-        toeicPart: "Personal Vocab",
-        level: "B2",
-      }));
+    const validCards: readonly FlashcardItem[] =
+      deckToEdit?.cards ??
+      draftCards
+        .filter((item) => item.term.trim() && item.meaningVi.trim())
+        .map((item, idx) => ({
+          id: `custom-${Date.now()}-${idx}`,
+          term: item.term.trim(),
+          phonetic: item.phonetic.trim(),
+          partOfSpeech: item.partOfSpeech.trim() || "noun",
+          meaningVi: item.meaningVi.trim(),
+          exampleEn: item.exampleEn.trim(),
+          exampleVi: item.exampleVi.trim(),
+          collocations: [],
+          toeicPart: "Personal Vocab",
+          level: "B2",
+        }));
 
     let hasValidationError = false;
     if (!cleanTitle) {
@@ -130,7 +134,7 @@ export function DeckCreateDialog({
       setTitleError(null);
     }
 
-    if (validCards.length === 0) {
+    if (!deckToEdit && validCards.length === 0) {
       setCardsError(
         "At least 1 card with both an English term and a meaning is required.",
       );
@@ -142,17 +146,20 @@ export function DeckCreateDialog({
     if (hasValidationError) return;
 
     const deckId = `custom-deck-${Date.now()}`;
-    const newDeck: FlashcardDeck = {
-      id: deckId,
-      slug: `${slugifyDeckTitle(cleanTitle)}-${Date.now().toString(36).slice(-4)}`,
-      title: cleanTitle,
-      description: description.trim() || "Your custom TOEIC vocabulary deck.",
-      category: "custom",
-      targetScore: "Custom",
-      estimatedMinutes: Math.max(2, Math.ceil(validCards.length * 0.8)),
-      isCustom: true,
-      cards: validCards,
-    };
+    const newDeck: FlashcardDeck = deckToEdit
+      ? { ...deckToEdit, title: cleanTitle, description: description.trim() }
+      : {
+          id: deckId,
+          slug: `${slugifyDeckTitle(cleanTitle)}-${Date.now().toString(36).slice(-4)}`,
+          title: cleanTitle,
+          description:
+            description.trim() || "Your custom TOEIC vocabulary deck.",
+          category: "custom",
+          targetScore: "Custom",
+          estimatedMinutes: Math.max(2, Math.ceil(validCards.length * 0.8)),
+          isCustom: true,
+          cards: validCards,
+        };
 
     setSubmitting(true);
     setSubmitError(null);
@@ -181,14 +188,17 @@ export function DeckCreateDialog({
           <div className="flex items-start justify-between gap-4 border-b border-[var(--tm-border)] px-6 py-5">
             <div>
               <Dialog.Title className="text-xl font-bold text-[var(--tm-ink)]">
-                Create New Flashcard Deck
+                {deckToEdit
+                  ? "Edit Flashcard Deck"
+                  : "Create New Flashcard Deck"}
               </Dialog.Title>
               <Dialog.Description
                 className="mt-1 text-sm text-[var(--tm-ink-muted)]"
                 id="create-deck-description"
               >
-                Save your personal vocabulary deck to study alongside standard
-                TOEIC decks.
+                {deckToEdit
+                  ? "Update the title and description of your deck."
+                  : "Save your personal vocabulary deck to study alongside standard TOEIC decks."}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -217,7 +227,7 @@ export function DeckCreateDialog({
                   required
                 >
                   <FormInput
-                    maxLength={80}
+                    maxLength={deckToEdit ? 120 : 80}
                     onChange={(e) => {
                       setTitle(e.target.value);
                       if (titleError) setTitleError(null);
@@ -231,7 +241,7 @@ export function DeckCreateDialog({
 
                 <FormField className="sm:col-span-2" label="Short description">
                   <FormInput
-                    maxLength={160}
+                    maxLength={deckToEdit ? 400 : 160}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Topic notes or study goal"
                     type="text"
@@ -240,170 +250,182 @@ export function DeckCreateDialog({
                 </FormField>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-[var(--tm-ink)]">
-                    Cards ({draftCards.length})
-                  </span>
-                  <button
-                    aria-describedby={
-                      draftCards.length >= MAX_CARDS_PER_DECK
-                        ? "create-deck-card-limit"
-                        : undefined
-                    }
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--tm-brand)] transition hover:bg-[var(--tm-brand-soft)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
-                    disabled={
-                      submitting || draftCards.length >= MAX_CARDS_PER_DECK
-                    }
-                    onClick={addCardRow}
-                    type="button"
-                  >
-                    <Plus aria-hidden="true" className="size-3.5" />
-                    Add card
-                  </button>
-                </div>
-
-                {draftCards.length >= MAX_CARDS_PER_DECK && (
-                  <output
-                    className="block text-sm text-[var(--tm-ink-muted)]"
-                    id="create-deck-card-limit"
-                  >
-                    Maximum of 200 cards per deck reached. Remove a card to add
-                    another.
-                  </output>
-                )}
-
+              {!deckToEdit && (
                 <div className="space-y-3">
-                  {draftCards.map((card, index) => {
-                    const showFirstCardError = Boolean(
-                      cardsError && index === 0,
-                    );
-                    return (
-                      <div
-                        className="rounded-xl border border-[var(--tm-border)] bg-[var(--tm-page)] p-4"
-                        key={card.key}
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <span className="sp-mono text-xs font-semibold text-[var(--tm-ink-muted)]">
-                            Card #{index + 1}
-                          </span>
-                          {draftCards.length > 1 && (
-                            <button
-                              aria-label={`Remove card ${index + 1}`}
-                              className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--tm-ink-muted)] transition hover:bg-[var(--tm-danger-soft)] hover:text-[var(--tm-danger)] ${focusRing}`}
-                              onClick={() => removeCardRow(card.key)}
-                              type="button"
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-[var(--tm-ink)]">
+                      Cards ({draftCards.length})
+                    </span>
+                    <button
+                      aria-describedby={
+                        draftCards.length >= MAX_CARDS_PER_DECK
+                          ? "create-deck-card-limit"
+                          : undefined
+                      }
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--tm-brand)] transition hover:bg-[var(--tm-brand-soft)] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                      disabled={
+                        submitting || draftCards.length >= MAX_CARDS_PER_DECK
+                      }
+                      onClick={addCardRow}
+                      type="button"
+                    >
+                      <Plus aria-hidden="true" className="size-3.5" />
+                      Add card
+                    </button>
+                  </div>
+
+                  {draftCards.length >= MAX_CARDS_PER_DECK && (
+                    <output
+                      className="block text-sm text-[var(--tm-ink-muted)]"
+                      id="create-deck-card-limit"
+                    >
+                      Maximum of 200 cards per deck reached. Remove a card to
+                      add another.
+                    </output>
+                  )}
+
+                  <div className="space-y-3">
+                    {draftCards.map((card, index) => {
+                      const showFirstCardError = Boolean(
+                        cardsError && index === 0,
+                      );
+                      return (
+                        <div
+                          className="rounded-xl border border-[var(--tm-border)] bg-[var(--tm-page)] p-4"
+                          key={card.key}
+                        >
+                          <div className="mb-3 flex items-center justify-between">
+                            <span className="sp-mono text-xs font-semibold text-[var(--tm-ink-muted)]">
+                              Card #{index + 1}
+                            </span>
+                            {draftCards.length > 1 && (
+                              <button
+                                aria-label={`Remove card ${index + 1}`}
+                                className={`inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-[var(--tm-ink-muted)] transition hover:bg-[var(--tm-danger-soft)] hover:text-[var(--tm-danger)] ${focusRing}`}
+                                onClick={() => removeCardRow(card.key)}
+                                type="button"
+                              >
+                                <Trash2
+                                  aria-hidden="true"
+                                  className="size-3.5"
+                                />
+                                Remove
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <FormInput
+                              aria-describedby={
+                                showFirstCardError
+                                  ? "create-deck-cards-error"
+                                  : undefined
+                              }
+                              aria-invalid={
+                                showFirstCardError && !card.term.trim()
+                                  ? true
+                                  : undefined
+                              }
+                              aria-label={`Card ${index + 1} term`}
+                              className="min-h-10"
+                              maxLength={120}
+                              onChange={(e) => {
+                                updateCard(card.key, "term", e.target.value);
+                                if (cardsError) setCardsError(null);
+                                if (submitError) setSubmitError(null);
+                              }}
+                              placeholder="English term (e.g. reimburse) *"
+                              type="text"
+                              value={card.term}
+                            />
+                            <FormInput
+                              aria-describedby={
+                                showFirstCardError
+                                  ? "create-deck-cards-error"
+                                  : undefined
+                              }
+                              aria-invalid={
+                                showFirstCardError && !card.meaningVi.trim()
+                                  ? true
+                                  : undefined
+                              }
+                              aria-label={`Card ${index + 1} meaning`}
+                              className="min-h-10"
+                              maxLength={300}
+                              onChange={(e) => {
+                                updateCard(
+                                  card.key,
+                                  "meaningVi",
+                                  e.target.value,
+                                );
+                                if (cardsError) setCardsError(null);
+                                if (submitError) setSubmitError(null);
+                              }}
+                              placeholder="Meaning *"
+                              type="text"
+                              value={card.meaningVi}
+                            />
+                            <FormInput
+                              aria-label={`Card ${index + 1} pronunciation`}
+                              className="min-h-10"
+                              maxLength={120}
+                              onChange={(e) =>
+                                updateCard(card.key, "phonetic", e.target.value)
+                              }
+                              placeholder="IPA pronunciation (optional)"
+                              type="text"
+                              value={card.phonetic}
+                            />
+                            <FormSelect
+                              aria-label={`Card ${index + 1} part of speech`}
+                              className="min-h-10"
+                              onChange={(e) =>
+                                updateCard(
+                                  card.key,
+                                  "partOfSpeech",
+                                  e.target.value,
+                                )
+                              }
+                              value={card.partOfSpeech}
                             >
-                              <Trash2 aria-hidden="true" className="size-3.5" />
-                              Remove
-                            </button>
-                          )}
+                              <option value="noun">noun</option>
+                              <option value="verb">verb</option>
+                              <option value="adjective">adjective</option>
+                              <option value="adverb">adverb</option>
+                              <option value="phrasal verb">phrasal verb</option>
+                            </FormSelect>
+                            <FormInput
+                              aria-label={`Card ${index + 1} example sentence`}
+                              className="min-h-10 sm:col-span-2"
+                              maxLength={400}
+                              onChange={(e) =>
+                                updateCard(
+                                  card.key,
+                                  "exampleEn",
+                                  e.target.value,
+                                )
+                              }
+                              placeholder="Example sentence (optional)"
+                              type="text"
+                              value={card.exampleEn}
+                            />
+                          </div>
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <FormInput
-                            aria-describedby={
-                              showFirstCardError
-                                ? "create-deck-cards-error"
-                                : undefined
-                            }
-                            aria-invalid={
-                              showFirstCardError && !card.term.trim()
-                                ? true
-                                : undefined
-                            }
-                            aria-label={`Card ${index + 1} term`}
-                            className="min-h-10"
-                            maxLength={120}
-                            onChange={(e) => {
-                              updateCard(card.key, "term", e.target.value);
-                              if (cardsError) setCardsError(null);
-                              if (submitError) setSubmitError(null);
-                            }}
-                            placeholder="English term (e.g. reimburse) *"
-                            type="text"
-                            value={card.term}
-                          />
-                          <FormInput
-                            aria-describedby={
-                              showFirstCardError
-                                ? "create-deck-cards-error"
-                                : undefined
-                            }
-                            aria-invalid={
-                              showFirstCardError && !card.meaningVi.trim()
-                                ? true
-                                : undefined
-                            }
-                            aria-label={`Card ${index + 1} meaning`}
-                            className="min-h-10"
-                            maxLength={300}
-                            onChange={(e) => {
-                              updateCard(card.key, "meaningVi", e.target.value);
-                              if (cardsError) setCardsError(null);
-                              if (submitError) setSubmitError(null);
-                            }}
-                            placeholder="Meaning *"
-                            type="text"
-                            value={card.meaningVi}
-                          />
-                          <FormInput
-                            aria-label={`Card ${index + 1} pronunciation`}
-                            className="min-h-10"
-                            maxLength={120}
-                            onChange={(e) =>
-                              updateCard(card.key, "phonetic", e.target.value)
-                            }
-                            placeholder="IPA pronunciation (optional)"
-                            type="text"
-                            value={card.phonetic}
-                          />
-                          <FormSelect
-                            aria-label={`Card ${index + 1} part of speech`}
-                            className="min-h-10"
-                            onChange={(e) =>
-                              updateCard(
-                                card.key,
-                                "partOfSpeech",
-                                e.target.value,
-                              )
-                            }
-                            value={card.partOfSpeech}
-                          >
-                            <option value="noun">noun</option>
-                            <option value="verb">verb</option>
-                            <option value="adjective">adjective</option>
-                            <option value="adverb">adverb</option>
-                            <option value="phrasal verb">phrasal verb</option>
-                          </FormSelect>
-                          <FormInput
-                            aria-label={`Card ${index + 1} example sentence`}
-                            className="min-h-10 sm:col-span-2"
-                            maxLength={400}
-                            onChange={(e) =>
-                              updateCard(card.key, "exampleEn", e.target.value)
-                            }
-                            placeholder="Example sentence (optional)"
-                            type="text"
-                            value={card.exampleEn}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {cardsError && (
+                    <p
+                      className="rounded-lg border border-[var(--tm-danger)]/35 bg-[var(--tm-danger-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--tm-danger)]"
+                      id="create-deck-cards-error"
+                      role="alert"
+                    >
+                      {cardsError}
+                    </p>
+                  )}
                 </div>
-
-                {cardsError && (
-                  <p
-                    className="rounded-lg border border-[var(--tm-danger)]/35 bg-[var(--tm-danger-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--tm-danger)]"
-                    id="create-deck-cards-error"
-                    role="alert"
-                  >
-                    {cardsError}
-                  </p>
-                )}
-              </div>
-
+              )}
               {submitError && (
                 <p
                   className="rounded-lg border border-[var(--tm-danger)]/35 bg-[var(--tm-danger-soft)] px-3.5 py-2.5 text-sm font-medium text-[var(--tm-danger)]"

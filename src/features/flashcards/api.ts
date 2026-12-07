@@ -331,3 +331,58 @@ export async function recordFlashcardMatchApi(
     toFlashcardsError(cause);
   }
 }
+
+export type EditFlashcardDeckPayload = Pick<
+  CreateFlashcardDeckPayload,
+  "title" | "description"
+>;
+
+export async function editFlashcardDeckApi(
+  deckId: string,
+  payload: EditFlashcardDeckPayload,
+): Promise<FlashcardDeck> {
+  try {
+    return await requestJson(`/api/flashcards/decks/${deckId}`, {
+      method: "PUT",
+      json: payload,
+      parse: parseDeck,
+      fallbackMessage: "Unable to edit the deck.",
+    });
+  } catch (cause) {
+    toFlashcardsError(cause);
+  }
+}
+
+export async function editFlashcardCardApi(
+  deckId: string,
+  cardId: string,
+  payload: CreateFlashcardCardPayload,
+): Promise<FlashcardItem> {
+  try {
+    return await requestJson(
+      `/api/flashcards/decks/${deckId}/cards/${cardId}`,
+      {
+        method: "PUT",
+        json: payload,
+        parse: parseCard,
+        fallbackMessage: "Unable to edit the card.",
+      },
+    );
+  } catch (cause) {
+    toFlashcardsError(cause);
+  }
+}
+
+export async function deleteFlashcardCardApi(
+  deckId: string,
+  cardId: string,
+): Promise<void> {
+  try {
+    await requestVoid(`/api/flashcards/decks/${deckId}/cards/${cardId}`, {
+      method: "DELETE",
+      fallbackMessage: "Unable to delete the card.",
+    });
+  } catch (cause) {
+    toFlashcardsError(cause);
+  }
+}
