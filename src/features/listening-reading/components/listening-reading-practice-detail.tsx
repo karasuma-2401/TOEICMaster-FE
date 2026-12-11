@@ -10,6 +10,7 @@ import {
 } from "@/features/lr-exam/api";
 import { UserMenu } from "@/features/user/components/user-menu";
 import { ReadingPracticePassage } from "./reading-practice-passage";
+import { PracticeAudioPlayer } from "./practice-audio-player";
 
 type Skill = "listening" | "reading";
 
@@ -205,16 +206,7 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
                 <h2 className="mb-3 font-semibold text-[var(--tm-ink)]">
                   Listening Audio
                 </h2>
-                <audio
-                  controls
-                  controlsList="nodownload"
-                  preload="metadata"
-                  className="w-full"
-                  src={detail.audioUrl}
-                >
-                  <track kind="captions" />
-                  Your browser does not support audio playback.
-                </audio>
+                <PracticeAudioPlayer key={detail.id} src={detail.audioUrl} />
               </section>
             )}
 
@@ -242,7 +234,7 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
             {detail.context && skill === "listening" && (
               <section className="mb-6 whitespace-pre-wrap rounded-xl border border-[var(--tm-border)] bg-[var(--tm-surface)] p-6">
                 <h2 className="mb-3 font-semibold text-[var(--tm-ink)]">
-                  Passage
+                  Transcript
                 </h2>
                 <p className="leading-7 text-[var(--tm-ink-soft)]">
                   {detail.context}
