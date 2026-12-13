@@ -6,6 +6,7 @@ import {
 import type { AuthenticatedUser, AuthSession } from "./session";
 
 const AUTH_BODY_MAX_BYTES = 16 * 1024;
+const AUTH_UPSTREAM_TIMEOUT_MS = 15_000;
 
 type Errors = Record<string, string[]>;
 type SessionRole = "USER" | "ADMIN";
@@ -115,7 +116,7 @@ export async function postAuth(
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
   };
   const versioned = await fetch(
     new URL(`/api/v1/auth/${action}`, base),
@@ -152,7 +153,7 @@ export async function backendFetch(
     ...init,
     headers,
     cache: "no-store",
-    signal: init.signal ?? AbortSignal.timeout(5000),
+    signal: init.signal ?? AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
   });
 }
 

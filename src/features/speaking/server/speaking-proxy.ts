@@ -96,7 +96,7 @@ export async function forwardSpeaking(
       cache: "no-store",
       signal: AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(route.upload ? 30_000 : 5_000),
+        AbortSignal.timeout(route.upload ? 60_000 : 15_000),
       ]),
     });
     const response = relay(upstream);

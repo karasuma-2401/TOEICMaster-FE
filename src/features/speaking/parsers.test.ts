@@ -107,6 +107,33 @@ describe("Speaking parsers", () => {
     });
   });
 
+  it("accepts a partial DIRECT Part 2 draft item serialized without imageAssetId", () => {
+    const { test } = parseTestDetail(
+      testDetailDto({
+        contentMode: "DIRECT",
+        exercises: [],
+        questions: [
+          {
+            part: 2,
+            sequenceNumber: 1,
+            content: {
+              rubricNotes: "",
+              modelAnswer: "",
+              imageAlt: "",
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(test.questions[0].content).toMatchObject({
+      part: 2,
+      imageAssetId: null,
+      imageUrl: null,
+      imageAlt: "",
+    });
+  });
+
   it("reads list part counts keyed by Part number", () => {
     expect(parseTestListItem(testListItemDto()).partCounts).toEqual({
       1: 2,

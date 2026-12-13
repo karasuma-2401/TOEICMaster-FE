@@ -68,7 +68,7 @@ export async function forwardAdminSpeaking(
         method,
         headers: body.contentType ? { "Content-Type": body.contentType } : {},
         body: body.body,
-        signal: AbortSignal.timeout(route.uploadLimit ? 30_000 : 5_000),
+        signal: AbortSignal.timeout(route.uploadLimit ? 60_000 : 15_000),
       },
     );
     return relay(upstream);
