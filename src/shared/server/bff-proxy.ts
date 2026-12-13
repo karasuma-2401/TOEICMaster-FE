@@ -76,6 +76,18 @@ function parseHttpOrigin(protocol: string, authority: string): string | null {
   return url.host === normalizedHost ? url.origin : null;
 }
 
+function trustsProxyHeaders(): boolean {
+  return process.env.TRUST_PROXY_HEADERS?.trim().toLowerCase() !== "false";
+}
+
+function firstForwardedValue(
+  headers: Headers,
+  name: string,
+): string | undefined {
+  const value = headers.get(name)?.trim();
+  return value ? value.split(",", 1)[0].trim() : undefined;
+}
+
 /** Verifies the browser origin against the request URL or its public proxy origin. */
 export function isSameOrigin(request: Request): boolean {
   try {
@@ -88,15 +100,16 @@ export function isSameOrigin(request: Request): boolean {
     const target = new URL(request.url);
     if (browserOrigin === target.origin) return true;
 
-    const host =
-      request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim() ??
-      request.headers.get("host")?.trim();
+    const trustProxy = trustsProxyHeaders();
+    const forwardedHost = trustProxy
+      ? firstForwardedValue(request.headers, "x-forwarded-host")
+      : undefined;
+    const forwardedProto = trustProxy
+      ? firstForwardedValue(request.headers, "x-forwarded-proto")
+      : undefined;
+    const host = forwardedHost ?? request.headers.get("host")?.trim();
     const protocol =
-      request.headers
-        .get("x-forwarded-proto")
-        ?.split(",", 1)[0]
-        .trim()
-        .toLowerCase() ?? target.protocol.slice(0, -1);
+      forwardedProto?.toLowerCase() ?? target.protocol.slice(0, -1);
     return (
       host !== undefined && browserOrigin === parseHttpOrigin(protocol, host)
     );
@@ -181,7 +194,7 @@ export function extractForwardedClientHeaders(
   const proto = sanitizeHeaderValue(
     request.headers.get("x-forwarded-proto"),
   )?.toLowerCase();
-  if (proto === "http" || proto === "https") {
+  if (trustsProxyHeaders() && (proto === "http" || proto === "https")) {
     result["X-Forwarded-Proto"] = proto;
   }
 

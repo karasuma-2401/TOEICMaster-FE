@@ -60,6 +60,7 @@ function makeRequest(
 beforeEach(() => {
   vi.stubEnv("AUTH_SESSION_SECRET", Buffer.alloc(32, 7).toString("base64url"));
   vi.stubEnv("API_BASE_URL", "http://api:8080");
+  vi.stubEnv("TRUST_PROXY_HEADERS", undefined);
 });
 
 afterEach(() => {
@@ -77,6 +78,15 @@ describe("isSameOrigin", () => {
       headers: { origin: ORIGIN, host: "localhost:3000" },
     },
     { url: internal, headers: { origin: ORIGIN, host: "localhost:3000" } },
+    {
+      url: internal,
+      headers: {
+        origin: ORIGIN,
+        host: "localhost:3000",
+        "x-forwarded-host": " \t ",
+        "x-forwarded-proto": " \t ",
+      },
+    },
     {
       url: internal,
       headers: { origin: " HTTP://LOCALHOST:80 ", host: " localhost " },
@@ -267,8 +277,10 @@ describe("shared/server/bff-proxy", () => {
     expect(adminAllowed.status).toBe(200);
   });
 
-  it("enforces sameOrigin on mutating requests", async () => {
-    const fetchMock = vi.fn();
+  it("enforces the public proxy origin on mutating requests", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     const proxy = createBffProxy({
       upstreamPath: "/api/v1/items",
@@ -276,11 +288,55 @@ describe("shared/server/bff-proxy", () => {
       auth: "public",
     });
 
-    const res = await proxy(
-      makeRequest({ origin: "https://attacker.example" }),
-    );
-    expect(res.status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
+    const headers = {
+      host: "internal.local:3000",
+      "x-forwarded-host": "app.example.test",
+      "x-forwarded-proto": "https",
+    };
+
+    expect(
+      (
+        await proxy(
+          makeRequest({ headers, origin: "https://app.example.test" }),
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await proxy(
+          makeRequest({ headers, origin: "https://other.example.test" }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("ignores forwarded host and protocol when proxy trust is disabled", async () => {
+    vi.stubEnv("TRUST_PROXY_HEADERS", " FaLsE ");
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const proxy = createBffProxy({
+      upstreamPath: "/api/v1/items",
+      method: "POST",
+      auth: "public",
+    });
+    const headers = {
+      host: "direct.local:3000",
+      "x-forwarded-host": "forwarded.example.test",
+      "x-forwarded-proto": "https",
+    };
+    const send = (origin: string) => proxy(makeRequest({ headers, origin }));
+
+    expect((await send("https://forwarded.example.test")).status).toBe(403);
+    expect((await send("https://direct.local:3000")).status).toBe(403);
+    expect((await send("http://direct.local:3000")).status).toBe(204);
+    expect((await send(ORIGIN)).status).toBe(204);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      new Headers(fetchMock.mock.calls[0][1].headers).has("x-forwarded-proto"),
+    ).toBe(false);
   });
 
   it("streams multipart bodies and cancels oversized streams with 413", async () => {

@@ -1,6 +1,10 @@
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./route";
+
+beforeEach(() => {
+  vi.stubEnv("TRUST_PROXY_HEADERS", undefined);
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,6 +27,34 @@ function registrationRequest(
 }
 
 describe("registration proxy", () => {
+  it("enforces the forwarded host rather than the internal Host", async () => {
+    vi.stubEnv("API_BASE_URL", "http://api:8080");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const body = {
+      displayName: "Learner",
+      email: "learner@example.com",
+      password: "password123",
+    };
+    const send = (origin: string) => {
+      const request = registrationRequest(
+        body,
+        origin,
+        "http://127.0.0.1:3000/api/auth/register",
+      );
+      request.headers.set("Host", "internal.local:3000");
+      request.headers.set("X-Forwarded-Host", "app.example.test");
+      request.headers.set("X-Forwarded-Proto", "https");
+      return POST(request);
+    };
+
+    expect((await send("https://app.example.test")).status).toBe(202);
+    expect((await send("https://internal.local:3000")).status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { host: "localhost:3000", protocol: "http" },
     { host: "app.example.test", protocol: "https" },

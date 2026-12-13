@@ -5,6 +5,7 @@ import {
   rateLimited,
   sameOrigin,
 } from "@/features/auth/server/backend";
+import { forgetRefreshRotation } from "@/features/auth/server/refresh-coordination";
 import {
   clearSessionCookie,
   sessionCookie,
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
       );
       if (upstream.status === 429) return rateLimited(upstream);
       if (upstream.status !== 204) throw new Error("Unexpected logout status");
+      forgetRefreshRotation(current.refreshToken);
     } catch {
       return problem(502, "Unable to sign out. Please try again.");
     }
