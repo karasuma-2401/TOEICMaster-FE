@@ -1,9 +1,9 @@
-import { refreshSession } from "@/features/auth/api";
 import type {
   PasswordChangeInput,
   UpdateProfileRequest,
   UserProfile,
 } from "@/features/user/profile";
+import { refreshSessionLocked } from "@/shared/api/http";
 
 export class ApiError extends Error {
   constructor(
@@ -57,15 +57,6 @@ async function errorFrom(response: Response): Promise<ApiError> {
   );
 }
 
-async function refreshWithLock(): Promise<void> {
-  const rotate = () => refreshSession();
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", rotate);
-  } else {
-    await refreshSession();
-  }
-}
-
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const request = () =>
     fetch(path, {
@@ -79,7 +70,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let response = await request();
   if (response.status === 401) {
     try {
-      await refreshWithLock();
+      await refreshSessionLocked();
       response = await request();
     } catch {
       throw new ApiError(401, "Your session has expired.");

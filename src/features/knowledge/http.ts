@@ -1,4 +1,4 @@
-import { refreshSession } from "@/features/auth/api";
+import { refreshSessionLocked } from "@/shared/api/http";
 
 export class KnowledgeApiError extends Error {
   constructor(
@@ -37,16 +37,6 @@ async function failure(response: Response, fallback: string) {
   );
 }
 
-async function refreshOnce() {
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", () =>
-      refreshSession(),
-    );
-    return;
-  }
-  await refreshSession();
-}
-
 export interface KnowledgeRequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   json?: unknown;
@@ -80,7 +70,7 @@ export async function knowledgeAdminRequest<T>(
     response = await send();
     if (response.status === 401 && !options.signal?.aborted) {
       try {
-        await refreshOnce();
+        await refreshSessionLocked();
       } catch {
         throw new KnowledgeApiError(401, "Session has expired.");
       }

@@ -9,26 +9,27 @@ import {
   refreshSession,
   type SessionState,
 } from "@/features/auth/api";
+import { refreshSessionLocked } from "@/shared/api/http";
 import { toast } from "@/shared/ui/toast";
 
 async function currentSession(): Promise<SessionState> {
-  let state = await getSession();
+  const state = await getSession();
   if (state.status !== "refresh_required") return state;
-  const rotate = async () => {
-    const latest = await getSession();
-    if (latest.status !== "refresh_required") return latest;
+
+  let resolved: SessionState | undefined;
+  await refreshSessionLocked(async () => {
+    resolved = await getSession();
+    if (resolved.status !== "refresh_required") return;
     try {
-      return { status: "authenticated" as const, user: await refreshSession() };
+      resolved = { status: "authenticated", user: await refreshSession() };
     } catch (error) {
-      const after = await getSession();
-      if (after.status === "authenticated") return after;
+      resolved = await getSession();
+      if (resolved.status === "authenticated") return;
       throw error;
     }
-  };
-  state = navigator.locks
-    ? await navigator.locks.request("toeicmaster-refresh", rotate)
-    : await rotate();
-  return state;
+  });
+
+  return resolved ?? getSession();
 }
 
 export function AccountControls() {

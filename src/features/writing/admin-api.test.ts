@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getProfile } from "@/features/user/api";
 import {
   exerciseDtoToQuestion,
   fromApiDifficulty,
@@ -178,5 +179,51 @@ describe("Admin Writing API Client", () => {
       { items: [] },
     ]);
     expect(refreshCalls).toHaveBeenCalledOnce();
+  });
+
+  it("retries Writing and Profile requests after one shared refresh without Web Locks", async () => {
+    vi.stubGlobal("navigator", { locks: undefined });
+    const user = {
+      id: "user-1",
+      email: "learner@example.test",
+      displayName: "Learner",
+    };
+    const writingPath = "/api/admin/writing/exercises?part=1";
+    const profilePath = "/api/profile";
+    const refreshPath = "/api/auth/refresh";
+    const refresh = Promise.withResolvers<void>();
+    let rotated = false;
+    const fetchMock = vi.mocked(fetch).mockImplementation(async (path) => {
+      if (path === refreshPath) {
+        await refresh.promise;
+        rotated = true;
+        return Response.json({ user });
+      }
+      if (path === writingPath || path === profilePath) {
+        if (!rotated) return new Response(null, { status: 401 });
+        return Response.json(
+          path === writingPath ? { items: [] } : { ...user, avatarUrl: null },
+        );
+      }
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    const pending = Promise.all([
+      listWritingExercises({ part: 1 }),
+      getProfile(),
+    ]);
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        refreshPath,
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    refresh.resolve();
+
+    await expect(pending).resolves.toMatchObject([{ items: [] }, user]);
+    const requests = fetchMock.mock.calls.map(([path]) => path);
+    expect(requests.filter((path) => path === refreshPath)).toHaveLength(1);
+    expect(requests.filter((path) => path === writingPath)).toHaveLength(2);
+    expect(requests.filter((path) => path === profilePath)).toHaveLength(2);
   });
 });

@@ -1,5 +1,6 @@
-import { AuthError, refreshSession } from "@/features/auth/api";
+import { AuthError } from "@/features/auth/api";
 import { ApiError } from "@/shared/api/client";
+import { refreshSessionLocked } from "@/shared/api/http";
 import { isGuid } from "@/shared/lib/guards";
 
 export type LrExerciseDifficulty = "EASY" | "MEDIUM" | "HARD";
@@ -215,15 +216,6 @@ async function messageFromResponse(response: Response): Promise<string> {
     .catch(() => "Unable to connect to the service.");
 }
 
-async function refreshAdminSession() {
-  const refresh = () => refreshSession();
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", refresh);
-    return;
-  }
-  await refresh();
-}
-
 async function request<T>(
   path: string,
   method: "GET" | "POST" | "PATCH",
@@ -256,7 +248,7 @@ async function request<T>(
         signal?.aborted
       )
         throw error;
-      await refreshAdminSession();
+      await refreshSessionLocked();
       return await send();
     }
   } catch (error) {

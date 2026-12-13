@@ -1,4 +1,4 @@
-import { refreshSession } from "@/features/auth/api";
+import { refreshSessionLocked } from "@/shared/api/http";
 
 export class LrApiError extends Error {
   constructor(
@@ -38,16 +38,6 @@ function nullableNumber(value: unknown): number | null {
     : requiredNumber(value, "Invalid L&R response.");
 }
 
-async function refreshOnce() {
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", () =>
-      refreshSession(),
-    );
-    return;
-  }
-  await refreshSession();
-}
-
 export async function lrRequest(
   path: string,
   options: {
@@ -76,7 +66,7 @@ export async function lrRequest(
     response = await send();
     if (response.status === 401 && !options.signal?.aborted) {
       try {
-        await refreshOnce();
+        await refreshSessionLocked();
       } catch {
         throw new LrApiError(
           401,
