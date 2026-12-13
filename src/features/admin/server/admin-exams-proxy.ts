@@ -9,6 +9,7 @@ import {
   readMultipartStream,
 } from "@/shared/server/bff-proxy";
 import { sessionCookie } from "@/features/auth/server/session";
+import { getUploadTimeoutMs } from "@/shared/server/upstream-timeout";
 
 type AdminExamMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -75,6 +76,7 @@ export async function forwardAdminExamRequest(
         if (limited instanceof Response) return limited;
         init.headers = { "Content-Type": limited.contentType };
         init.body = limited.body;
+        init.signal = AbortSignal.timeout(getUploadTimeoutMs());
       } catch {
         return problem(400, "Invalid file data.");
       }
