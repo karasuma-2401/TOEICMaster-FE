@@ -8,6 +8,7 @@ import {
   createBffProxy,
   extractForwardedClientHeaders,
   forwardBffRequest,
+  isSameOrigin,
   readBoundedJson,
   relayUpstreamResponse,
   resolveBackendBaseUrl,
@@ -64,6 +65,96 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe("isSameOrigin", () => {
+  const internal = "http://127.0.0.1:3000/api/test";
+
+  it.each([
+    { url: `${ORIGIN}/api/test`, headers: { origin: ORIGIN } },
+    {
+      url: "http://0.0.0.0:3000/api/test",
+      headers: { origin: ORIGIN, host: "localhost:3000" },
+    },
+    { url: internal, headers: { origin: ORIGIN, host: "localhost:3000" } },
+    {
+      url: internal,
+      headers: { origin: " HTTP://LOCALHOST:80 ", host: " localhost " },
+    },
+    {
+      url: internal,
+      headers: {
+        origin: "https://app.example.test",
+        host: "app.example.test",
+        "x-forwarded-proto": "https",
+      },
+    },
+    {
+      url: internal,
+      headers: {
+        origin: "https://app.example.test:443",
+        host: "internal.local:3000",
+        "x-forwarded-host": " APP.EXAMPLE.TEST:443 , internal.local:3000 ",
+        "x-forwarded-proto": " HTTPS , http ",
+      },
+    },
+  ])("accepts $headers.origin for $url", ({ url, headers }) => {
+    expect(
+      isSameOrigin(
+        new Request(url, { headers: new Headers(Object.entries(headers)) }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    "",
+    "null",
+    "invalid origin",
+    "javascript:void(0)",
+    "file://localhost",
+    "ftp://localhost:3000",
+    "http://localhost:3000/path",
+    "https://localhost:3000",
+    "http://localhost:3001",
+    "http://other.example.test",
+  ])("rejects invalid or mismatched Origin %j", (origin) => {
+    const headers = { origin, host: "localhost:3000" };
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+  });
+
+  it.each([
+    "",
+    "local host:3000",
+    "localhost:3000/path",
+    "localhost:3000?query",
+    "name@localhost:3000",
+    "localhost:70000",
+  ])("rejects malformed Host %j", (host) => {
+    expect(
+      isSameOrigin(
+        new Request(internal, { headers: { origin: ORIGIN, host } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects missing origins and does not try later forwarded tokens or Host", () => {
+    const headers = new Headers({ host: "localhost:3000" });
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("origin", ORIGIN);
+    headers.set("x-forwarded-host", "other.example.test, localhost:3000");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-host", ", localhost:3000");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-host", "localhost:3000");
+    headers.set("x-forwarded-proto", "https, http");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-proto", "ftp, http");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+  });
 });
 
 describe("shared/server/bff-proxy", () => {

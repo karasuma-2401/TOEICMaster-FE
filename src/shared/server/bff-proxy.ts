@@ -62,10 +62,44 @@ export function resolveBackendBaseUrl(): string | null {
   }
 }
 
-/** Verifies the incoming request Origin header matches the target request origin. */
+function parseHttpOrigin(protocol: string, authority: string): string | null {
+  if (protocol !== "http" && protocol !== "https") return null;
+  const host = authority.toLowerCase();
+  const parts = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::([0-9]+))?$/.exec(host);
+  if (!parts) return null;
+  const [, hostname, rawPort] = parts;
+  const port = rawPort === undefined ? null : Number(rawPort);
+  const defaultPort = protocol === "https" ? 443 : 80;
+  const normalizedHost =
+    port === null || port === defaultPort ? hostname : `${hostname}:${port}`;
+  const url = new URL(`${protocol}://${host}`);
+  return url.host === normalizedHost ? url.origin : null;
+}
+
+/** Verifies the browser origin against the request URL or its public proxy origin. */
 export function isSameOrigin(request: Request): boolean {
   try {
-    return request.headers.get("origin") === new URL(request.url).origin;
+    const origin = request.headers.get("origin")?.trim();
+    const parts = /^(https?):\/\/(.+)$/i.exec(origin ?? "");
+    if (!parts) return false;
+    const browserOrigin = parseHttpOrigin(parts[1].toLowerCase(), parts[2]);
+    if (!browserOrigin) return false;
+
+    const target = new URL(request.url);
+    if (browserOrigin === target.origin) return true;
+
+    const host =
+      request.headers.get("x-forwarded-host")?.split(",", 1)[0].trim() ??
+      request.headers.get("host")?.trim();
+    const protocol =
+      request.headers
+        .get("x-forwarded-proto")
+        ?.split(",", 1)[0]
+        .trim()
+        .toLowerCase() ?? target.protocol.slice(0, -1);
+    return (
+      host !== undefined && browserOrigin === parseHttpOrigin(protocol, host)
+    );
   } catch {
     return false;
   }

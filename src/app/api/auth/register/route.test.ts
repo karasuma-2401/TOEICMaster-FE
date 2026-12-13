@@ -7,18 +7,56 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function registrationRequest(body: unknown) {
-  return new NextRequest("http://localhost/api/auth/register", {
+function registrationRequest(
+  body: unknown,
+  origin = "http://localhost",
+  url = "http://localhost/api/auth/register",
+) {
+  return new NextRequest(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Origin: "http://localhost",
+      Origin: origin,
     },
     body: JSON.stringify(body),
   });
 }
 
 describe("registration proxy", () => {
+  it.each([
+    { host: "localhost:3000", protocol: "http" },
+    { host: "app.example.test", protocol: "https" },
+  ])(
+    "registers through the public origin $protocol://$host",
+    async ({ host, protocol }) => {
+      vi.stubEnv("API_BASE_URL", "http://api:8080");
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(new Response(null, { status: 202 }));
+      vi.stubGlobal("fetch", fetchMock);
+      const body = {
+        displayName: "Learner",
+        email: "learner@example.com",
+        password: "password123",
+      };
+      const request = registrationRequest(
+        body,
+        `${protocol}://${host}`,
+        "http://127.0.0.1:3000/api/auth/register",
+      );
+      request.headers.set("Host", host);
+      if (protocol === "https") {
+        request.headers.set("X-Forwarded-Proto", protocol);
+      }
+
+      expect((await POST(request)).status).toBe(202);
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+        new URL("http://api:8080/api/v1/auth/register"),
+        expect.objectContaining({ method: "POST", body: JSON.stringify(body) }),
+      );
+    },
+  );
+
   it("forwards client IP headers through the shared BFF boundary", async () => {
     const fetchMock = vi
       .fn()
@@ -181,11 +219,13 @@ describe("registration proxy", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    const request = new NextRequest("http://localhost/api/auth/register", {
+    const request = new NextRequest("http://127.0.0.1:3000/api/auth/register", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Origin: "https://evil.example",
+        Host: "app.example.test",
+        "X-Forwarded-Proto": "https",
       },
       body: JSON.stringify({
         displayName: "Linh",

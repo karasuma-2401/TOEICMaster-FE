@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   extractForwardedClientHeaders,
+  isSameOrigin,
   readBoundedJson,
 } from "@/shared/server/bff-proxy";
 import type { AuthenticatedUser, AuthSession } from "./session";
@@ -43,22 +44,7 @@ export function rateLimited(response: Response) {
 }
 
 export function sameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  let parsed: URL;
-  try {
-    parsed = new URL(origin);
-  } catch {
-    return false;
-  }
-  if (parsed.origin === new URL(request.url).origin) return true;
-  const host = request.headers.get("host");
-  const protocol =
-    request.headers.get("x-forwarded-proto") ??
-    new URL(request.url).protocol.slice(0, -1);
-  return (
-    parsed.host === host?.toLowerCase() && parsed.protocol === `${protocol}:`
-  );
+  return isSameOrigin(request);
 }
 
 export type ReadBoundedBodyResult =

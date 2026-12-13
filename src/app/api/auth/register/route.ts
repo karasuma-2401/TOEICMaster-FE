@@ -103,6 +103,8 @@ export async function POST(request: NextRequest) {
         upstreamPath: "/api/v1/auth/register",
         method: "POST",
         auth: "public",
+        // The original NextRequest already passed origin validation above.
+        sameOrigin: false,
         bodyMode: "json",
         timeoutMs: 5000,
       },

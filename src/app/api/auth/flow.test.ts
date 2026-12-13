@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "./login/route";
 import { POST as google } from "./google/route";
@@ -10,7 +10,7 @@ import { POST as resetPassword } from "./reset-password/route";
 import { POST as verifyEmail } from "./verify-email/route";
 import { POST as verifyPasswordReset } from "./verify-password-reset/route";
 import { GET as session } from "./session/route";
-import { readSession } from "@/features/auth/server/session";
+import { readSession, setSessionCookie } from "@/features/auth/server/session";
 
 const user = {
   id: "user-id",
@@ -297,6 +297,66 @@ describe("auth BFF", () => {
     });
     expect(signedOut.headers.get("set-cookie")).toContain("Max-Age=0");
   });
+
+  it.each([
+    {
+      scenario: "missing session cookie",
+      expiresInMs: null,
+      upstreamStatus: null,
+    },
+    {
+      scenario: "expired refresh token",
+      expiresInMs: -60_000,
+      upstreamStatus: null,
+    },
+    {
+      scenario: "revoked refresh token",
+      expiresInMs: 60_000,
+      upstreamStatus: 401,
+    },
+    {
+      scenario: "rate-limited refresh",
+      expiresInMs: 60_000,
+      upstreamStatus: 429,
+    },
+  ])(
+    "handles refresh with $scenario",
+    async ({ expiresInMs, upstreamStatus }) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      if (upstreamStatus !== null) {
+        fetchMock.mockResolvedValue(
+          new Response(null, { status: upstreamStatus }),
+        );
+      }
+
+      const cookieResponse = NextResponse.next();
+      if (expiresInMs !== null) {
+        const tokens = authBody();
+        setSessionCookie(cookieResponse, {
+          ...tokens,
+          refreshTokenExpiresAtUtc: new Date(
+            Date.now() + expiresInMs,
+          ).toISOString(),
+          role: tokens.user.role,
+          rememberMe: false,
+        });
+      }
+      const cookie = cookieResponse.headers.get("set-cookie")?.split(";")[0];
+      const response = await refresh(request("refresh", undefined, cookie));
+      expect(fetchMock).toHaveBeenCalledTimes(upstreamStatus === null ? 0 : 1);
+      if (upstreamStatus === 429) {
+        expect(response.status).toBe(429);
+        expect(response.headers.has("set-cookie")).toBe(false);
+      } else {
+        expect(response.status).toBe(401);
+        expect(response.headers.get("set-cookie")).toContain(
+          "toeicmaster_session=;",
+        );
+        expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+      }
+    },
+  );
 
   it("returns the backend retry interval for rate-limited login attempts", async () => {
     vi.stubGlobal(
