@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { problem, sameOrigin } from "@/features/auth/server/backend";
 import { sessionCookie } from "@/features/auth/server/session";
 import { isGuid } from "@/shared/lib/guards";
+import { getUpstreamTimeoutMs } from "@/shared/server/upstream-timeout";
 
 const DECK_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 
@@ -104,7 +105,7 @@ export async function forwardFlashcards(
     method,
     headers,
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(getUpstreamTimeoutMs()),
   };
 
   if (method === "POST" || method === "PUT") {

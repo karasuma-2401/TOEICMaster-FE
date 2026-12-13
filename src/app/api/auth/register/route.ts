@@ -106,7 +106,6 @@ export async function POST(request: NextRequest) {
         // The original NextRequest already passed origin validation above.
         sameOrigin: false,
         bodyMode: "json",
-        timeoutMs: 5000,
       },
     );
     if (response.status === 202)

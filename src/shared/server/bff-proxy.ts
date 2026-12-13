@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import { readSession, type AuthSession } from "@/features/auth/server/session";
+import { getUpstreamTimeoutMs } from "./upstream-timeout";
 
 export type BffAuthPolicy = "public" | "optional" | "user" | "admin";
 export type BffBodyMode =
@@ -13,7 +14,7 @@ export interface BffProxyRouteConfig {
   sameOrigin?: boolean;
   bodyMode?: BffBodyMode;
   maxBodyBytes?: number;
-  timeoutMs?: number;
+  timeoutMs?: number | (() => number);
   extraHeaders?: Record<string, string>;
   missingBaseUrlMessage?: string;
   unreachableMessage?: string;
@@ -22,7 +23,6 @@ export interface BffProxyRouteConfig {
 }
 
 const SESSION_COOKIE_NAME = "toeicmaster_session";
-const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024;
 
 function problemJson(status: number, title: string): NextResponse {
@@ -621,8 +621,11 @@ export async function forwardBffRequest(
     }
   }
 
-  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   try {
+    const timeoutMs =
+      typeof config.timeoutMs === "function"
+        ? config.timeoutMs()
+        : (config.timeoutMs ?? getUpstreamTimeoutMs());
     const upstream = await fetch(targetUrl, {
       method,
       headers,

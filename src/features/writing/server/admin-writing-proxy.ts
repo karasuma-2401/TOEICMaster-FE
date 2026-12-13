@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { problem } from "@/features/auth/server/backend";
 import { forwardBffRequest } from "@/shared/server/bff-proxy";
+import { getUploadTimeoutMs } from "@/shared/server/upstream-timeout";
 
 /** Part 1 image upload limit: 5 MiB file plus multipart overhead. */
 export const imageUploadLimit = 5 * 1024 * 1024 + 64 * 1024;
@@ -84,7 +85,7 @@ export async function forwardAdminWriting(
     auth: "admin",
     bodyMode,
     maxBodyBytes: route.uploadLimit ?? jsonBodyLimit,
-    timeoutMs: isMultipart ? 30_000 : 10_000,
+    timeoutMs: isMultipart ? getUploadTimeoutMs : undefined,
     oversizeMessage: "File exceeds the allowed size limit.",
     unreachableMessage: "Service is unavailable. Please try again later.",
   });

@@ -7,22 +7,35 @@ afterEach(() => {
 });
 
 describe("ping proxy", () => {
-  it("uses runtime backend configuration", async () => {
+  it("uses runtime backend and health timeout configuration on each request", async () => {
     vi.stubEnv("API_BASE_URL", "http://api:8080");
+    vi.stubEnv("API_HEALTH_TIMEOUT_MS", undefined);
     const mock = vi
       .fn()
-      .mockResolvedValue(
-        Response.json({ service: "TOEICMaster", status: "ok" }),
+      .mockImplementation(() =>
+        Promise.resolve(
+          Response.json({ service: "TOEICMaster", status: "ok" }),
+        ),
       );
     vi.stubGlobal("fetch", mock);
-    const response = await GET(new Request("http://localhost/api/system/ping"));
-    expect(response.status).toBe(200);
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+
+    expect(
+      (await GET(new Request("http://localhost/api/system/ping"))).status,
+    ).toBe(200);
+    vi.stubEnv("API_HEALTH_TIMEOUT_MS", "23000");
+    expect(
+      (await GET(new Request("http://localhost/api/system/ping"))).status,
+    ).toBe(200);
+
     expect(String(mock.mock.calls[0][0])).toBe(
       "http://api:8080/api/v1/system/ping",
     );
+    expect(timeout.mock.calls).toEqual([[15_000], [23_000]]);
   });
   it("uses the legacy backend route when a local backend has not adopted v1", async () => {
     vi.stubEnv("API_BASE_URL", "http://api:8080");
+    vi.stubEnv("API_HEALTH_TIMEOUT_MS", "19000");
     const mock = vi
       .fn()
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
@@ -30,6 +43,7 @@ describe("ping proxy", () => {
         Response.json({ service: "TOEICMaster", status: "ok" }),
       );
     vi.stubGlobal("fetch", mock);
+    const timeout = vi.spyOn(AbortSignal, "timeout");
 
     expect(
       (await GET(new Request("http://localhost/api/system/ping"))).status,
@@ -38,6 +52,7 @@ describe("ping proxy", () => {
       "http://api:8080/api/v1/system/ping",
       "http://api:8080/api/system/ping",
     ]);
+    expect(timeout.mock.calls).toEqual([[19_000], [19_000]]);
   });
   it("hides upstream details on errors", async () => {
     vi.stubGlobal(

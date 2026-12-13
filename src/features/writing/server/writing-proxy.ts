@@ -64,7 +64,6 @@ export async function forwardWriting(
     bodyMode:
       method === "GET" ? "none" : acceptsEmptyBody ? "optional-json" : "json",
     maxBodyBytes: writingJsonBodyLimit,
-    timeoutMs: 10_000,
     ...(anonymousSession
       ? { extraHeaders: { [anonymousHeaderName]: anonymousSession } }
       : {}),

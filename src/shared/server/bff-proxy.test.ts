@@ -13,6 +13,7 @@ import {
   relayUpstreamResponse,
   resolveBackendBaseUrl,
 } from "./bff-proxy";
+import { getUploadTimeoutMs } from "./upstream-timeout";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -418,6 +419,50 @@ describe("shared/server/bff-proxy", () => {
       makeRequest({ headers: { "x-real-ip": "198.51.100.7" } }),
     );
     expect(fallback).toEqual({ "X-Forwarded-For": "198.51.100.7" });
+  });
+
+  it.each([
+    {
+      env: "API_UPSTREAM_TIMEOUT_MS",
+      timeoutMs: undefined,
+    },
+    {
+      env: "API_UPLOAD_TIMEOUT_MS",
+      timeoutMs: getUploadTimeoutMs,
+    },
+  ])(
+    "resolves $env for each invocation of an existing handler",
+    async ({ env, timeoutMs }) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const handler = createBffProxy({
+        upstreamPath: "/api/v1/test",
+        auth: "public",
+        timeoutMs,
+      });
+
+      vi.stubEnv(env, "22000");
+      expect((await handler(makeRequest())).status).toBe(200);
+      vi.stubEnv(env, "33000");
+      expect((await handler(makeRequest())).status).toBe(200);
+
+      expect(timeout.mock.calls).toEqual([[22_000], [33_000]]);
+    },
+  );
+
+  it("preserves an explicit numeric timeout over the environment default", async () => {
+    vi.stubEnv("API_UPSTREAM_TIMEOUT_MS", "33000");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+
+    const response = await forwardBffRequest(makeRequest(), {
+      upstreamPath: "/api/v1/test",
+      auth: "public",
+      timeoutMs: 500,
+    });
+
+    expect(response.status).toBe(200);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(500);
   });
 
   it("maps timeouts to 504 and upstream errors to sanitized 502 without leaking internals", async () => {
