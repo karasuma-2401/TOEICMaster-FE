@@ -140,4 +140,43 @@ describe("Admin Writing API Client", () => {
       expect.objectContaining({ method: "GET" }),
     );
   });
+
+  it("shares one refresh for concurrent writing requests without Web Locks", async () => {
+    vi.stubGlobal("navigator", {});
+    const started = Promise.withResolvers<void>();
+    const refresh = Promise.withResolvers<void>();
+    const refreshCalls = vi.fn(async () => {
+      started.resolve();
+      await refresh.promise;
+      return Response.json({
+        user: {
+          id: "user-1",
+          email: "learner@example.test",
+          displayName: "Learner",
+        },
+      });
+    });
+    let refreshed = false;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (url === "/api/auth/refresh") {
+        const response = await refreshCalls();
+        refreshed = true;
+        return response;
+      }
+      return refreshed
+        ? Response.json({ items: [] })
+        : new Response(null, { status: 401 });
+    });
+
+    const first = listWritingExercises({ part: 1 });
+    const second = listWritingExercises({ part: 2 });
+    await started.promise;
+    refresh.resolve();
+
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      { items: [] },
+      { items: [] },
+    ]);
+    expect(refreshCalls).toHaveBeenCalledOnce();
+  });
 });

@@ -98,20 +98,31 @@ export function isSameOrigin(request: Request): boolean {
     if (!browserOrigin) return false;
 
     const target = new URL(request.url);
+    const requestProtocol = target.protocol.slice(0, -1);
+    const host = request.headers.get("host")?.trim();
+    if (!trustsProxyHeaders()) {
+      // Next.js can derive the URL scheme from this header before the BFF runs.
+      const directProtocol = request.headers.has("x-forwarded-proto")
+        ? "http"
+        : requestProtocol;
+      return (
+        browserOrigin === parseHttpOrigin(directProtocol, target.host) ||
+        (host !== undefined &&
+          browserOrigin === parseHttpOrigin(directProtocol, host))
+      );
+    }
     if (browserOrigin === target.origin) return true;
 
-    const trustProxy = trustsProxyHeaders();
-    const forwardedHost = trustProxy
-      ? firstForwardedValue(request.headers, "x-forwarded-host")
-      : undefined;
-    const forwardedProto = trustProxy
-      ? firstForwardedValue(request.headers, "x-forwarded-proto")
-      : undefined;
-    const host = forwardedHost ?? request.headers.get("host")?.trim();
+    const publicHost =
+      firstForwardedValue(request.headers, "x-forwarded-host") ?? host;
     const protocol =
-      forwardedProto?.toLowerCase() ?? target.protocol.slice(0, -1);
+      firstForwardedValue(
+        request.headers,
+        "x-forwarded-proto",
+      )?.toLowerCase() ?? requestProtocol;
     return (
-      host !== undefined && browserOrigin === parseHttpOrigin(protocol, host)
+      publicHost !== undefined &&
+      browserOrigin === parseHttpOrigin(protocol, publicHost)
     );
   } catch {
     return false;

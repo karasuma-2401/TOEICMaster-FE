@@ -165,6 +165,27 @@ describe("isSameOrigin", () => {
     headers.set("x-forwarded-proto", "ftp, http");
     expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
   });
+
+  it.each([
+    { origin: "http://127.0.0.1:3000", allowed: true },
+    { origin: "https://127.0.0.1:3000", allowed: false },
+    { origin: "https://evil.test", allowed: false },
+  ])(
+    "isolates direct mode from a rewritten URL for $origin",
+    ({ origin, allowed }) => {
+      vi.stubEnv("TRUST_PROXY_HEADERS", "false");
+      const request = new NextRequest("https://127.0.0.1:3000/api/test", {
+        headers: {
+          origin,
+          host: "127.0.0.1:3000",
+          "x-forwarded-host": "evil.test",
+          "x-forwarded-proto": "https",
+        },
+      });
+
+      expect(isSameOrigin(request)).toBe(allowed);
+    },
+  );
 });
 
 describe("shared/server/bff-proxy", () => {

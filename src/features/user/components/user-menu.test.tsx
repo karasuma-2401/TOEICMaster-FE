@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -25,7 +26,10 @@ vi.mock("@/features/user/api", async (importOriginal) => {
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("UserMenu", () => {
   const sampleUser = {
@@ -153,5 +157,33 @@ describe("UserMenu", () => {
     window.dispatchEvent(new Event("profile:updated"));
     await waitFor(() => expect(avatarButton).toHaveTextContent("NB"));
     expect(apiMocks.getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares one refresh between concurrent menus without Web Locks", async () => {
+    vi.stubGlobal("navigator", { locks: undefined });
+    const refresh = Promise.withResolvers<Response>();
+    const fetchMock = vi.fn(() => refresh.promise);
+    vi.stubGlobal("fetch", fetchMock);
+    apiMocks.getProfile.mockResolvedValue(sampleUser);
+    apiMocks.getSession.mockResolvedValue({ status: "refresh_required" });
+
+    render(<UserMenu />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+    await act(async () => {
+      render(<UserMenu />);
+    });
+    apiMocks.getSession.mockResolvedValue({
+      status: "authenticated",
+      user: sampleUser,
+    });
+    refresh.resolve(Response.json({ user: sampleUser }));
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId("user-menu-trigger")).toHaveLength(2),
+    );
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      "/api/auth/refresh",
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });

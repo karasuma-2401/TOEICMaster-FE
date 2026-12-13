@@ -140,9 +140,9 @@ docker compose down
 
 `TRUST_PROXY_HEADERS` is a server-only setting that defaults to enabled for Vercel and other reverse-proxy deployments.
 The trusted ingress must overwrite client-supplied `X-Forwarded-Host` and `X-Forwarded-Proto` with the actual public host and protocol.
-When exposing the Next.js standalone server directly without a reverse proxy, set `TRUST_PROXY_HEADERS=false` on the running server.
-In that mode, origin checks use the request URL or the `Host` header with the request URL's protocol, and the BFF does not relay `X-Forwarded-Proto` upstream.
-Next.js can derive the request URL's protocol before BFF code runs, so keep standalone listeners private or strip client-supplied forwarded headers at the network boundary for public deployments.
+For a direct HTTP Next.js standalone listener without a reverse proxy, set `TRUST_PROXY_HEADERS=false` on the running server.
+Direct mode ignores both forwarded headers, uses only the request URL host or the `Host` header, and enforces the HTTP scheme if a forwarded protocol header is present.
+This prevents Next.js from inadvertently trusting a scheme it already copied into the request URL, and the BFF does not relay `X-Forwarded-Proto` upstream in this mode.
 
 ## Common commands
 

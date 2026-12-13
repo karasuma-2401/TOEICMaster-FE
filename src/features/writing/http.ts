@@ -1,4 +1,4 @@
-import { refreshSession } from "@/features/auth/api";
+import { refreshSessionLocked } from "@/shared/api/http";
 
 /** Error raised for any failed Writing request, carrying problem-details data. */
 export class WritingApiError extends Error {
@@ -33,16 +33,6 @@ async function failure(response: Response, fallback: string) {
   const title =
     isRecord(body) && typeof body.title === "string" ? body.title : fallback;
   return new WritingApiError(response.status, title, fieldErrors(body));
-}
-
-async function refreshOnce() {
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", () =>
-      refreshSession(),
-    );
-    return;
-  }
-  await refreshSession();
 }
 
 export interface RequestOptions {
@@ -84,7 +74,7 @@ export async function writingRequest(
       !options.signal?.aborted
     ) {
       try {
-        await refreshOnce();
+        await refreshSessionLocked();
       } catch {
         throw new WritingApiError(401, "Your session has expired.");
       }
