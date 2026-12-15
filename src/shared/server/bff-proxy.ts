@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { NextResponse } from "next/server";
 import { readSession, type AuthSession } from "@/features/auth/server/session";
+import { getUpstreamTimeoutMs } from "./upstream-timeout";
 
 export type BffAuthPolicy = "public" | "optional" | "user" | "admin";
 export type BffBodyMode =
@@ -13,7 +14,7 @@ export interface BffProxyRouteConfig {
   sameOrigin?: boolean;
   bodyMode?: BffBodyMode;
   maxBodyBytes?: number;
-  timeoutMs?: number;
+  timeoutMs?: number | (() => number);
   extraHeaders?: Record<string, string>;
   missingBaseUrlMessage?: string;
   unreachableMessage?: string;
@@ -22,7 +23,6 @@ export interface BffProxyRouteConfig {
 }
 
 const SESSION_COOKIE_NAME = "toeicmaster_session";
-const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_BODY_BYTES = 10 * 1024 * 1024;
 
 function problemJson(status: number, title: string): NextResponse {
@@ -62,10 +62,68 @@ export function resolveBackendBaseUrl(): string | null {
   }
 }
 
-/** Verifies the incoming request Origin header matches the target request origin. */
+function parseHttpOrigin(protocol: string, authority: string): string | null {
+  if (protocol !== "http" && protocol !== "https") return null;
+  const host = authority.toLowerCase();
+  const parts = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::([0-9]+))?$/.exec(host);
+  if (!parts) return null;
+  const [, hostname, rawPort] = parts;
+  const port = rawPort === undefined ? null : Number(rawPort);
+  const defaultPort = protocol === "https" ? 443 : 80;
+  const normalizedHost =
+    port === null || port === defaultPort ? hostname : `${hostname}:${port}`;
+  const url = new URL(`${protocol}://${host}`);
+  return url.host === normalizedHost ? url.origin : null;
+}
+
+function trustsProxyHeaders(): boolean {
+  return process.env.TRUST_PROXY_HEADERS?.trim().toLowerCase() !== "false";
+}
+
+function firstForwardedValue(
+  headers: Headers,
+  name: string,
+): string | undefined {
+  const value = headers.get(name)?.trim();
+  return value ? value.split(",", 1)[0].trim() : undefined;
+}
+
+/** Verifies the browser origin against the request URL or its public proxy origin. */
 export function isSameOrigin(request: Request): boolean {
   try {
-    return request.headers.get("origin") === new URL(request.url).origin;
+    const origin = request.headers.get("origin")?.trim();
+    const parts = /^(https?):\/\/(.+)$/i.exec(origin ?? "");
+    if (!parts) return false;
+    const browserOrigin = parseHttpOrigin(parts[1].toLowerCase(), parts[2]);
+    if (!browserOrigin) return false;
+
+    const target = new URL(request.url);
+    const requestProtocol = target.protocol.slice(0, -1);
+    const host = request.headers.get("host")?.trim();
+    if (!trustsProxyHeaders()) {
+      // Next.js can derive the URL scheme from this header before the BFF runs.
+      const directProtocol = request.headers.has("x-forwarded-proto")
+        ? "http"
+        : requestProtocol;
+      return (
+        browserOrigin === parseHttpOrigin(directProtocol, target.host) ||
+        (host !== undefined &&
+          browserOrigin === parseHttpOrigin(directProtocol, host))
+      );
+    }
+    if (browserOrigin === target.origin) return true;
+
+    const publicHost =
+      firstForwardedValue(request.headers, "x-forwarded-host") ?? host;
+    const protocol =
+      firstForwardedValue(
+        request.headers,
+        "x-forwarded-proto",
+      )?.toLowerCase() ?? requestProtocol;
+    return (
+      publicHost !== undefined &&
+      browserOrigin === parseHttpOrigin(protocol, publicHost)
+    );
   } catch {
     return false;
   }
@@ -147,7 +205,7 @@ export function extractForwardedClientHeaders(
   const proto = sanitizeHeaderValue(
     request.headers.get("x-forwarded-proto"),
   )?.toLowerCase();
-  if (proto === "http" || proto === "https") {
+  if (trustsProxyHeaders() && (proto === "http" || proto === "https")) {
     result["X-Forwarded-Proto"] = proto;
   }
 
@@ -563,8 +621,11 @@ export async function forwardBffRequest(
     }
   }
 
-  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   try {
+    const timeoutMs =
+      typeof config.timeoutMs === "function"
+        ? config.timeoutMs()
+        : (config.timeoutMs ?? getUpstreamTimeoutMs());
     const upstream = await fetch(targetUrl, {
       method,
       headers,

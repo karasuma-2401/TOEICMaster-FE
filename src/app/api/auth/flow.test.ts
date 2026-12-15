@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as login } from "./login/route";
 import { POST as google } from "./google/route";
@@ -10,7 +10,7 @@ import { POST as resetPassword } from "./reset-password/route";
 import { POST as verifyEmail } from "./verify-email/route";
 import { POST as verifyPasswordReset } from "./verify-password-reset/route";
 import { GET as session } from "./session/route";
-import { readSession } from "@/features/auth/server/session";
+import { readSession, setSessionCookie } from "@/features/auth/server/session";
 
 const user = {
   id: "user-id",
@@ -35,6 +35,25 @@ function authBody(
   };
 }
 
+function refreshCookie(refreshToken: string, expiresAt = Date.now() + 60_000) {
+  const response = NextResponse.next();
+  const tokens = authBody(refreshToken);
+  setSessionCookie(response, {
+    ...tokens,
+    refreshTokenExpiresAtUtc: new Date(expiresAt).toISOString(),
+    role: tokens.user.role,
+    rememberMe: false,
+  });
+  return response.headers.get("set-cookie")!.split(";")[0];
+}
+
+function expectClearedSession(response: Response) {
+  expect(response.status).toBe(401);
+  expect(response.headers.get("set-cookie")).toEqual(
+    expect.stringMatching(/^toeicmaster_session=;.*Max-Age=0(?:;|$)/),
+  );
+}
+
 function request(
   path: string,
   body?: object,
@@ -55,6 +74,7 @@ function request(
 beforeEach(() => {
   vi.stubEnv("API_BASE_URL", "http://backend:8080");
   vi.stubEnv("AUTH_SESSION_SECRET", Buffer.alloc(32, 7).toString("base64url"));
+  vi.stubEnv("TRUST_PROXY_HEADERS", undefined);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -296,6 +316,172 @@ describe("auth BFF", () => {
       refreshToken: "second-token",
     });
     expect(signedOut.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+
+  it.each([
+    {
+      scenario: "missing session cookie",
+      expiresInMs: null,
+      upstreamStatus: null,
+    },
+    {
+      scenario: "expired refresh token",
+      expiresInMs: -60_000,
+      upstreamStatus: null,
+    },
+    {
+      scenario: "revoked refresh token",
+      expiresInMs: 60_000,
+      upstreamStatus: 401,
+    },
+    {
+      scenario: "rate-limited refresh",
+      expiresInMs: 60_000,
+      upstreamStatus: 429,
+    },
+  ])(
+    "handles refresh with $scenario",
+    async ({ expiresInMs, upstreamStatus }) => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      if (upstreamStatus !== null) {
+        fetchMock.mockResolvedValue(
+          new Response(null, { status: upstreamStatus }),
+        );
+      }
+
+      const cookie =
+        expiresInMs === null
+          ? undefined
+          : refreshCookie("status-case-token", Date.now() + expiresInMs);
+      const response = await refresh(request("refresh", undefined, cookie));
+      expect(fetchMock).toHaveBeenCalledTimes(upstreamStatus === null ? 0 : 1);
+      if (upstreamStatus === 429) {
+        expect(response.status).toBe(429);
+        expect(response.headers.has("set-cookie")).toBe(false);
+      } else {
+        expectClearedSession(response);
+      }
+    },
+  );
+
+  it("checks the public proxy origin before refreshing or clearing cookies", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const cookie = refreshCookie("proxied-revoked-token");
+    const send = (origin: string) =>
+      refresh(
+        new NextRequest("http://127.0.0.1:3000/api/auth/refresh", {
+          method: "POST",
+          headers: {
+            origin,
+            cookie,
+            host: "internal.local:3000",
+            "x-forwarded-host": "app.example.test",
+            "x-forwarded-proto": "https",
+          },
+        }),
+      );
+
+    expectClearedSession(await send("https://app.example.test"));
+    const rejected = await send("https://other.example.test");
+    expect(rejected.status).toBe(403);
+    expect(rejected.headers.has("set-cookie")).toBe(false);
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      new URL("http://backend:8080/api/v1/auth/refresh"),
+      expect.objectContaining({
+        body: JSON.stringify({ refreshToken: "proxied-revoked-token" }),
+      }),
+    );
+  });
+
+  it("clears an existing session exactly at its refresh expiration", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const cookie = refreshCookie("at-expiration-token", now);
+
+    expectClearedSession(await refresh(request("refresh", undefined, cookie)));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shares one rotation and sealed cookie between overlapping refreshes", async () => {
+    const started = Promise.withResolvers<void>();
+    const upstream = Promise.withResolvers<Response>();
+    const fetchMock = vi.fn(() => {
+      started.resolve();
+      return upstream.promise;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const cookie = refreshCookie("overlapping-token");
+
+    const first = refresh(request("refresh", undefined, cookie));
+    await started.promise;
+    const second = refresh(request("refresh", undefined, cookie));
+    upstream.resolve(Response.json(authBody("overlapping-rotated-token")));
+    const [winner, joined] = await Promise.all([first, second]);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(winner.status).toBe(200);
+    expect(joined.status).toBe(200);
+    expect(await joined.json()).toEqual(await winner.json());
+    const rotatedCookie = winner.headers.get("set-cookie");
+    expect(joined.headers.get("set-cookie")).toBe(rotatedCookie);
+    const sealed = rotatedCookie
+      ?.split(";")[0]
+      .slice("toeicmaster_session=".length);
+    expect(readSession(sealed)?.refreshToken).toBe("overlapping-rotated-token");
+  });
+
+  it("preserves the rotated cookie for a staggered loser only during its grace period", async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(authBody("staggered-rotated-token")))
+      .mockImplementation(() => new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const cookie = refreshCookie("staggered-token");
+    const send = (session: string) =>
+      refresh(request("refresh", undefined, session));
+
+    const winner = await send(cookie);
+    expect(winner.status).toBe(200);
+    expect(winner.headers.get("set-cookie")).toEqual(
+      expect.stringMatching(/^toeicmaster_session=[^;]+;/),
+    );
+    clock.mockReturnValue(now + 4_999);
+    const loser = await send(cookie);
+    expect(loser.status).toBe(401);
+    expect(loser.headers.has("set-cookie")).toBe(false);
+    expectClearedSession(
+      await send(refreshCookie("independently-revoked-token")),
+    );
+    clock.mockReturnValue(now + 5_000);
+    expectClearedSession(await send(cookie));
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it("forgets rotation grace for the token successfully sent to logout", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(authBody("logout-rotated-token")))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const cookie = refreshCookie("logout-grace-token");
+
+    expect((await refresh(request("refresh", undefined, cookie))).status).toBe(
+      200,
+    );
+    expect((await logout(request("logout", undefined, cookie))).status).toBe(
+      204,
+    );
+    expectClearedSession(await refresh(request("refresh", undefined, cookie)));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("returns the backend retry interval for rate-limited login attempts", async () => {

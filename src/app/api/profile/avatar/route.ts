@@ -6,6 +6,7 @@ import {
   authorizeBffRequest,
   readMultipartStream,
 } from "@/shared/server/bff-proxy";
+import { getUploadTimeoutMs } from "@/shared/server/upstream-timeout";
 
 export const dynamic = "force-dynamic";
 
@@ -46,5 +47,6 @@ export async function PUT(request: NextRequest) {
   return forward(request, "/api/v1/profile/avatar", {
     method: "PUT",
     body,
+    signal: AbortSignal.timeout(getUploadTimeoutMs()),
   });
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { problem, sameOrigin } from "@/features/auth/server/backend";
 import { sessionCookie } from "@/features/auth/server/session";
+import { getUpstreamTimeoutMs } from "@/shared/server/upstream-timeout";
 
 const paths = [
   /^exams\/lr$/,
@@ -93,7 +94,7 @@ export async function forwardLr(
     method,
     headers,
     cache: "no-store",
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(getUpstreamTimeoutMs()),
   };
 
   if (method !== "GET") {

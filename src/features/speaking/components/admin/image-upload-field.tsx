@@ -61,6 +61,14 @@ export function ImageUploadField({
           type="file"
         />
       </label>
+      {imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- content media is served by the application.
+        <img
+          alt="Uploaded prompt preview"
+          className="mt-3 max-h-56 w-full rounded-xl border border-[var(--admin-border)] bg-stone-50 object-contain"
+          src={imageUrl}
+        />
+      )}
       {error && (
         <p className="mt-2 text-sm text-[var(--admin-danger)]" role="alert">
           {error}

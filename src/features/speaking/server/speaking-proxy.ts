@@ -6,6 +6,10 @@ import {
   extractForwardedClientHeaders,
   resolveBackendBaseUrl,
 } from "@/shared/server/bff-proxy";
+import {
+  getUploadTimeoutMs,
+  getUpstreamTimeoutMs,
+} from "@/shared/server/upstream-timeout";
 import { readForwardBody, relay, type ForwardBody } from "./upstream";
 
 const anonymousCookieName = "toeicmaster_speaking_anonymous";
@@ -96,7 +100,9 @@ export async function forwardSpeaking(
       cache: "no-store",
       signal: AbortSignal.any([
         request.signal,
-        AbortSignal.timeout(route.upload ? 30_000 : 5_000),
+        AbortSignal.timeout(
+          route.upload ? getUploadTimeoutMs() : getUpstreamTimeoutMs(),
+        ),
       ]),
     });
     const response = relay(upstream);

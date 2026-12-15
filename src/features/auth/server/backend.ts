@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   extractForwardedClientHeaders,
+  isSameOrigin,
   readBoundedJson,
 } from "@/shared/server/bff-proxy";
+import { getUpstreamTimeoutMs } from "@/shared/server/upstream-timeout";
 import type { AuthenticatedUser, AuthSession } from "./session";
 
 const AUTH_BODY_MAX_BYTES = 16 * 1024;
@@ -42,22 +44,7 @@ export function rateLimited(response: Response) {
 }
 
 export function sameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  if (!origin) return false;
-  let parsed: URL;
-  try {
-    parsed = new URL(origin);
-  } catch {
-    return false;
-  }
-  if (parsed.origin === new URL(request.url).origin) return true;
-  const host = request.headers.get("host");
-  const protocol =
-    request.headers.get("x-forwarded-proto") ??
-    new URL(request.url).protocol.slice(0, -1);
-  return (
-    parsed.host === host?.toLowerCase() && parsed.protocol === `${protocol}:`
-  );
+  return isSameOrigin(request);
 }
 
 export type ReadBoundedBodyResult =
@@ -115,7 +102,7 @@ export async function postAuth(
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(getUpstreamTimeoutMs()),
   };
   const versioned = await fetch(
     new URL(`/api/v1/auth/${action}`, base),
@@ -152,7 +139,7 @@ export async function backendFetch(
     ...init,
     headers,
     cache: "no-store",
-    signal: init.signal ?? AbortSignal.timeout(5000),
+    signal: init.signal ?? AbortSignal.timeout(getUpstreamTimeoutMs()),
   });
 }
 

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { forwardBffRequest } from "@/shared/server/bff-proxy";
+import { getHealthTimeoutMs } from "@/shared/server/upstream-timeout";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const config = { auth: "public" as const, timeoutMs: 5000 };
+    const config = { auth: "public" as const, timeoutMs: getHealthTimeoutMs() };
     const versioned = await forwardBffRequest(request, {
       ...config,
       upstreamPath: "/api/v1/system/ping",

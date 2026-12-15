@@ -12,6 +12,7 @@ import {
 } from "@/features/auth/api";
 import { ApiError, avatarUrl, getProfile } from "@/features/user/api";
 import { type UserProfile, getInitials } from "@/features/user/profile";
+import { refreshSessionLocked } from "@/shared/api/http";
 import { focusRing } from "@/shared/components/practice/styles";
 
 export interface UserMenuProps {
@@ -42,27 +43,26 @@ export function UserMenu({ initialUser, initialOpen = false }: UserMenuProps) {
     let active = true;
 
     async function currentSession(): Promise<SessionState> {
-      let state = await getSession();
+      const state = await getSession();
       if (state.status !== "refresh_required") return state;
 
-      const rotate = async () => {
-        const latest = await getSession();
-        if (latest.status !== "refresh_required") return latest;
+      let resolved: SessionState | undefined;
+      await refreshSessionLocked(async () => {
+        resolved = await getSession();
+        if (resolved.status !== "refresh_required") return;
         try {
-          return {
-            status: "authenticated" as const,
+          resolved = {
+            status: "authenticated",
             user: await refreshSession(),
           };
         } catch (reason) {
-          const after = await getSession();
-          if (after.status === "authenticated") return after;
+          resolved = await getSession();
+          if (resolved.status === "authenticated") return;
           throw reason;
         }
-      };
+      });
 
-      return navigator.locks
-        ? navigator.locks.request("toeicmaster-refresh", rotate)
-        : rotate();
+      return resolved ?? getSession();
     }
 
     currentSession()

@@ -84,7 +84,8 @@ export function parseContent(
       if (!isString(value.passage)) invalid(what);
       return { part: 1, passage: value.passage };
     case 2: {
-      const assetId = value.imageAssetId;
+      // Partial DIRECT drafts omit null `imageAssetId` via JsonIgnore(WhenWritingNull).
+      const assetId = value.imageAssetId ?? null;
       if (!(assetId === null || isString(assetId)) || !isString(value.imageAlt))
         invalid(what);
       return {

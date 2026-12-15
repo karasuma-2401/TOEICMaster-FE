@@ -38,6 +38,7 @@ function request(
 beforeEach(() => {
   vi.stubEnv("AUTH_SESSION_SECRET", Buffer.alloc(32, 7).toString("base64url"));
   vi.stubEnv("API_BASE_URL", "http://backend:5287");
+  vi.stubEnv("TRUST_PROXY_HEADERS", undefined);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -114,6 +115,38 @@ describe("profile BFF", () => {
     });
     expect(response.status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("enforces the public proxy origin on profile writes", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const sessionCookie = cookie();
+    const send = (origin: string) =>
+      forward(
+        new NextRequest("http://127.0.0.1:3000/api/profile/password", {
+          method: "PUT",
+          headers: {
+            cookie: sessionCookie,
+            host: "internal.local:3000",
+            origin,
+            "x-forwarded-host": "app.example.test",
+            "x-forwarded-proto": "https",
+          },
+        }),
+        "/api/v1/profile/password",
+        { method: "PUT" },
+      );
+
+    expect((await send("https://app.example.test")).status).toBe(204);
+    expect((await send("https://other.example.test")).status).toBe(403);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, options] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(url.pathname).toBe("/api/v1/profile/password");
+    expect(new Headers(options.headers).get("authorization")).toBe(
+      "Bearer access-token",
+    );
   });
 
   it("forwards validated X-Forwarded-For and X-Forwarded-Proto headers upstream", async () => {

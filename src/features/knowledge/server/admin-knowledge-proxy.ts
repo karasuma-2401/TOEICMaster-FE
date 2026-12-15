@@ -10,6 +10,10 @@ import {
   relay,
   type ForwardBody,
 } from "@/features/speaking/server/upstream";
+import {
+  getUploadTimeoutMs,
+  getUpstreamTimeoutMs,
+} from "@/shared/server/upstream-timeout";
 
 /** Knowledge image upload limit: 5 MiB file plus multipart overhead. */
 export const knowledgeImageUploadLimit = 5 * 1024 * 1024 + 64 * 1024;
@@ -79,7 +83,9 @@ export async function forwardAdminKnowledge(
         method,
         headers: body.contentType ? { "Content-Type": body.contentType } : {},
         body: body.body,
-        signal: AbortSignal.timeout(route.uploadLimit ? 30_000 : 10_000),
+        signal: AbortSignal.timeout(
+          route.uploadLimit ? getUploadTimeoutMs() : getUpstreamTimeoutMs(),
+        ),
       },
     );
     return relay(upstream);

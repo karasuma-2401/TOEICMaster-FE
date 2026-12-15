@@ -8,10 +8,12 @@ import {
   createBffProxy,
   extractForwardedClientHeaders,
   forwardBffRequest,
+  isSameOrigin,
   readBoundedJson,
   relayUpstreamResponse,
   resolveBackendBaseUrl,
 } from "./bff-proxy";
+import { getUploadTimeoutMs } from "./upstream-timeout";
 
 const ORIGIN = "http://localhost:3000";
 
@@ -59,11 +61,132 @@ function makeRequest(
 beforeEach(() => {
   vi.stubEnv("AUTH_SESSION_SECRET", Buffer.alloc(32, 7).toString("base64url"));
   vi.stubEnv("API_BASE_URL", "http://api:8080");
+  vi.stubEnv("TRUST_PROXY_HEADERS", undefined);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+});
+
+describe("isSameOrigin", () => {
+  const internal = "http://127.0.0.1:3000/api/test";
+
+  it.each([
+    { url: `${ORIGIN}/api/test`, headers: { origin: ORIGIN } },
+    {
+      url: "http://0.0.0.0:3000/api/test",
+      headers: { origin: ORIGIN, host: "localhost:3000" },
+    },
+    { url: internal, headers: { origin: ORIGIN, host: "localhost:3000" } },
+    {
+      url: internal,
+      headers: {
+        origin: ORIGIN,
+        host: "localhost:3000",
+        "x-forwarded-host": " \t ",
+        "x-forwarded-proto": " \t ",
+      },
+    },
+    {
+      url: internal,
+      headers: { origin: " HTTP://LOCALHOST:80 ", host: " localhost " },
+    },
+    {
+      url: internal,
+      headers: {
+        origin: "https://app.example.test",
+        host: "app.example.test",
+        "x-forwarded-proto": "https",
+      },
+    },
+    {
+      url: internal,
+      headers: {
+        origin: "https://app.example.test:443",
+        host: "internal.local:3000",
+        "x-forwarded-host": " APP.EXAMPLE.TEST:443 , internal.local:3000 ",
+        "x-forwarded-proto": " HTTPS , http ",
+      },
+    },
+  ])("accepts $headers.origin for $url", ({ url, headers }) => {
+    expect(
+      isSameOrigin(
+        new Request(url, { headers: new Headers(Object.entries(headers)) }),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    "",
+    "null",
+    "invalid origin",
+    "javascript:void(0)",
+    "file://localhost",
+    "ftp://localhost:3000",
+    "http://localhost:3000/path",
+    "https://localhost:3000",
+    "http://localhost:3001",
+    "http://other.example.test",
+  ])("rejects invalid or mismatched Origin %j", (origin) => {
+    const headers = { origin, host: "localhost:3000" };
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+  });
+
+  it.each([
+    "",
+    "local host:3000",
+    "localhost:3000/path",
+    "localhost:3000?query",
+    "name@localhost:3000",
+    "localhost:70000",
+  ])("rejects malformed Host %j", (host) => {
+    expect(
+      isSameOrigin(
+        new Request(internal, { headers: { origin: ORIGIN, host } }),
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects missing origins and does not try later forwarded tokens or Host", () => {
+    const headers = new Headers({ host: "localhost:3000" });
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("origin", ORIGIN);
+    headers.set("x-forwarded-host", "other.example.test, localhost:3000");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-host", ", localhost:3000");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-host", "localhost:3000");
+    headers.set("x-forwarded-proto", "https, http");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+
+    headers.set("x-forwarded-proto", "ftp, http");
+    expect(isSameOrigin(new Request(internal, { headers }))).toBe(false);
+  });
+
+  it.each([
+    { origin: "http://127.0.0.1:3000", allowed: true },
+    { origin: "https://127.0.0.1:3000", allowed: false },
+    { origin: "https://evil.test", allowed: false },
+  ])(
+    "isolates direct mode from a rewritten URL for $origin",
+    ({ origin, allowed }) => {
+      vi.stubEnv("TRUST_PROXY_HEADERS", "false");
+      const request = new NextRequest("https://127.0.0.1:3000/api/test", {
+        headers: {
+          origin,
+          host: "127.0.0.1:3000",
+          "x-forwarded-host": "evil.test",
+          "x-forwarded-proto": "https",
+        },
+      });
+
+      expect(isSameOrigin(request)).toBe(allowed);
+    },
+  );
 });
 
 describe("shared/server/bff-proxy", () => {
@@ -176,8 +299,10 @@ describe("shared/server/bff-proxy", () => {
     expect(adminAllowed.status).toBe(200);
   });
 
-  it("enforces sameOrigin on mutating requests", async () => {
-    const fetchMock = vi.fn();
+  it("enforces the public proxy origin on mutating requests", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
     const proxy = createBffProxy({
       upstreamPath: "/api/v1/items",
@@ -185,11 +310,55 @@ describe("shared/server/bff-proxy", () => {
       auth: "public",
     });
 
-    const res = await proxy(
-      makeRequest({ origin: "https://attacker.example" }),
-    );
-    expect(res.status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
+    const headers = {
+      host: "internal.local:3000",
+      "x-forwarded-host": "app.example.test",
+      "x-forwarded-proto": "https",
+    };
+
+    expect(
+      (
+        await proxy(
+          makeRequest({ headers, origin: "https://app.example.test" }),
+        )
+      ).status,
+    ).toBe(204);
+    expect(
+      (
+        await proxy(
+          makeRequest({ headers, origin: "https://other.example.test" }),
+        )
+      ).status,
+    ).toBe(403);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("ignores forwarded host and protocol when proxy trust is disabled", async () => {
+    vi.stubEnv("TRUST_PROXY_HEADERS", " FaLsE ");
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(() => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const proxy = createBffProxy({
+      upstreamPath: "/api/v1/items",
+      method: "POST",
+      auth: "public",
+    });
+    const headers = {
+      host: "direct.local:3000",
+      "x-forwarded-host": "forwarded.example.test",
+      "x-forwarded-proto": "https",
+    };
+    const send = (origin: string) => proxy(makeRequest({ headers, origin }));
+
+    expect((await send("https://forwarded.example.test")).status).toBe(403);
+    expect((await send("https://direct.local:3000")).status).toBe(403);
+    expect((await send("http://direct.local:3000")).status).toBe(204);
+    expect((await send(ORIGIN)).status).toBe(204);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(
+      new Headers(fetchMock.mock.calls[0][1].headers).has("x-forwarded-proto"),
+    ).toBe(false);
   });
 
   it("streams multipart bodies and cancels oversized streams with 413", async () => {
@@ -250,6 +419,50 @@ describe("shared/server/bff-proxy", () => {
       makeRequest({ headers: { "x-real-ip": "198.51.100.7" } }),
     );
     expect(fallback).toEqual({ "X-Forwarded-For": "198.51.100.7" });
+  });
+
+  it.each([
+    {
+      env: "API_UPSTREAM_TIMEOUT_MS",
+      timeoutMs: undefined,
+    },
+    {
+      env: "API_UPLOAD_TIMEOUT_MS",
+      timeoutMs: getUploadTimeoutMs,
+    },
+  ])(
+    "resolves $env for each invocation of an existing handler",
+    async ({ env, timeoutMs }) => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const handler = createBffProxy({
+        upstreamPath: "/api/v1/test",
+        auth: "public",
+        timeoutMs,
+      });
+
+      vi.stubEnv(env, "22000");
+      expect((await handler(makeRequest())).status).toBe(200);
+      vi.stubEnv(env, "33000");
+      expect((await handler(makeRequest())).status).toBe(200);
+
+      expect(timeout.mock.calls).toEqual([[22_000], [33_000]]);
+    },
+  );
+
+  it("preserves an explicit numeric timeout over the environment default", async () => {
+    vi.stubEnv("API_UPSTREAM_TIMEOUT_MS", "33000");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+
+    const response = await forwardBffRequest(makeRequest(), {
+      upstreamPath: "/api/v1/test",
+      auth: "public",
+      timeoutMs: 500,
+    });
+
+    expect(response.status).toBe(200);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(500);
   });
 
   it("maps timeouts to 504 and upstream errors to sanitized 502 without leaking internals", async () => {

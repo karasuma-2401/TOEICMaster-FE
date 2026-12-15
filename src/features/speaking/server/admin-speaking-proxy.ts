@@ -5,6 +5,10 @@ import {
   sameOrigin,
 } from "@/features/auth/server/backend";
 import { sessionCookie } from "@/features/auth/server/session";
+import {
+  getUploadTimeoutMs,
+  getUpstreamTimeoutMs,
+} from "@/shared/server/upstream-timeout";
 import { readForwardBody, relay, type ForwardBody } from "./upstream";
 
 /** Part 2 image upload limit: 5 MiB file plus multipart overhead. */
@@ -68,7 +72,9 @@ export async function forwardAdminSpeaking(
         method,
         headers: body.contentType ? { "Content-Type": body.contentType } : {},
         body: body.body,
-        signal: AbortSignal.timeout(route.uploadLimit ? 30_000 : 5_000),
+        signal: AbortSignal.timeout(
+          route.uploadLimit ? getUploadTimeoutMs() : getUpstreamTimeoutMs(),
+        ),
       },
     );
     return relay(upstream);

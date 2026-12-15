@@ -1,5 +1,6 @@
-import { AuthError, refreshSession } from "@/features/auth/api";
+import { AuthError } from "@/features/auth/api";
 import { ApiError, getJson } from "@/shared/api/client";
+import { refreshSessionLocked } from "@/shared/api/http";
 import { isGuid } from "@/shared/lib/guards";
 import {
   parseReadingExamPage,
@@ -98,15 +99,6 @@ function messageFromResponse(response: Response): Promise<string> {
     .catch(() => "Unable to connect to the service.");
 }
 
-async function refreshAdminSession() {
-  const refresh = () => refreshSession();
-  if (typeof navigator !== "undefined" && navigator.locks) {
-    await navigator.locks.request("toeicmaster-refresh", refresh);
-    return;
-  }
-  await refresh();
-}
-
 async function request<T>(
   path: string,
   method: "POST" | "PUT" | "DELETE",
@@ -140,7 +132,7 @@ async function request<T>(
       if (!(error instanceof ApiError) || error.status !== 401) throw error;
       if (signal?.aborted) throw error;
       try {
-        await refreshAdminSession();
+        await refreshSessionLocked();
       } catch {
         throw new AdminExamApiError(401, "Your session has expired.");
       }

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { backendFetch, problem } from "@/features/auth/server/backend";
 import { forward } from "@/features/user/server/profile-proxy";
 import { relay } from "@/features/speaking/server/upstream";
+import { getUpstreamTimeoutMs } from "@/shared/server/upstream-timeout";
 
 type Context = { params: Promise<{ segments: string[] }> };
 
@@ -32,7 +33,7 @@ async function handle(
     return relay(
       await backendFetch(target, "", {
         method: "GET",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(getUpstreamTimeoutMs()),
       }),
     );
   } catch {
