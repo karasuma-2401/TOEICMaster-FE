@@ -6,6 +6,7 @@ If this guidance differs from the manifests or CI, follow the manifests and CI, 
 In the two-repository workspace, also read `../AGENTS.md`.
 
 For feature work, read `docs/feature-development.md` for an implementation map, existing examples, local setup, and testing guidance.
+For Vercel deployment coordinates, environment variables, and AI agent operations, read `docs/deployment.md` (and `../TOEICMaster-BE/docs/runbooks/ai-agent-deployment-operations.md` when both repositories are present).
 The backend API contract is in `../TOEICMaster-BE/docs/contracts/api-contract.md` when both repositories are present.
 When cloned alone, use the running backend's OpenAPI document and the contract in the issue.
 
