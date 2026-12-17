@@ -59,6 +59,8 @@ export async function forwardSpeaking(
     session && Date.parse(session.refreshTokenExpiresAtUtc) > Date.now()
       ? session.accessToken
       : null;
+  if (method === "POST" && path === "attempts" && !accessToken)
+    return problem(401, "Sign in to start speaking practice or a test.");
   let anonymousSession: string | null = null;
   if (path.startsWith("attempts") && !accessToken) {
     const cookie = request.cookies.get(anonymousCookieName)?.value;

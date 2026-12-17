@@ -908,9 +908,7 @@ test.describe("History, Profile, and L&R Flow", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    await expect(
-      page.getByText("Sign in to view your attempt history"),
-    ).toBeVisible();
+    await expect(page.getByTestId("attempt-history-section")).toHaveCount(0);
     await assertCleanDomGeometry(page);
     await captureScreenshot(page, "09-guest-empty-state-390x844.png");
   });

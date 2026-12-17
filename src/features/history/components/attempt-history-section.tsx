@@ -286,6 +286,8 @@ export function AttemptHistorySection({
     };
   }, [items]);
 
+  if (isGuest) return null;
+
   return (
     <section
       aria-label={title ? undefined : "Attempt history"}
@@ -395,21 +397,6 @@ export function AttemptHistorySection({
         >
           {error}
         </p>
-      ) : isGuest ? (
-        <div className="mt-5 rounded-2xl border border-dashed border-[#D8D2CC] bg-white p-6 text-center">
-          <p className="text-[15px] font-semibold text-[#2F2B28]">
-            Sign in to view your attempt history
-          </p>
-          <p className="mt-1 text-sm text-[#6B655F]">
-            Your test results are saved to your account.
-          </p>
-          <Link
-            className={`mt-4 inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-red-600 to-orange-500 px-4 text-sm font-semibold text-white ${focusRing}`}
-            href="/login?next=%2Fhistory"
-          >
-            Sign In
-          </Link>
-        </div>
       ) : visible.length === 0 ? (
         <div className="mt-5 rounded-2xl border border-dashed border-[#D8D2CC] bg-white p-6 text-center">
           <p className="text-[15px] font-semibold text-[#2F2B28]">

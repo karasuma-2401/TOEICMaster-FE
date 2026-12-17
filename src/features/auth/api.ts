@@ -170,6 +170,8 @@ export async function resetPassword(resetToken: string, newPassword: string) {
 export async function logout() {
   const response = await post("/api/auth/logout", {});
   if (response.status !== 204) throw await errorFrom(response);
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event("auth:logout"));
 }
 
 export async function getSession(): Promise<SessionState> {

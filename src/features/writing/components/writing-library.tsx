@@ -22,8 +22,6 @@ const skill: ExamLibrarySkill = {
     "Write sentences based on pictures, respond to emails, and express your opinion in an essay.",
   format: "8 questions · 60 min · 0-200 pts · 3 Parts",
   maxScore: 200,
-  examHref: "/writing",
-  exerciseHref: "/writing/practice/1",
 };
 
 function duration(test: WritingTestSummaryApi) {

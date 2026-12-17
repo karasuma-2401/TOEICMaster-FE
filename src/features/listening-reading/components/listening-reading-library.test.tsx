@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import {
   cleanup,

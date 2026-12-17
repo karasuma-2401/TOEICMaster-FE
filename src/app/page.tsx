@@ -34,7 +34,6 @@ const navigation = [
   { label: "Speaking", href: "/speaking" },
   { label: "Writing", href: "/writing" },
   { label: "Pronunciation", href: "/pronunciation" },
-  { label: "History", href: "/history" },
 ];
 
 const promises = [
@@ -317,9 +316,11 @@ export default async function Home(props: {
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px] text-(--sp-ink-2)">
           <p>© 2026 TOEICMaster. Learn languages, open up the world.</p>
           <nav aria-label="Footer links" className="flex gap-6">
-            <Link className={`hover:underline ${focusRing}`} href="/history">
-              Study History
-            </Link>
+            {isAuthenticated && (
+              <Link className={`hover:underline ${focusRing}`} href="/history">
+                Study History
+              </Link>
+            )}
             {isAdmin ? (
               <Link className={`hover:underline ${focusRing}`} href="/admin">
                 Admin Portal

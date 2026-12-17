@@ -6,6 +6,7 @@ import {
   attachConsoleAndNetworkHygiene,
 } from "./helpers/geometry-hygiene";
 import { loginAsAdmin } from "./admin-writing-helpers";
+import { loginAsUser } from "./learner-writing-helpers";
 
 const SCREENSHOT_DIR = process.env.PIPELINE_SCREENSHOTS_DIR
   ? path.resolve(process.env.PIPELINE_SCREENSHOTS_DIR)
@@ -114,11 +115,7 @@ test.describe("QA Audit Critical & High Remediation E2E", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "networkidle" });
 
-    const historySection = page.getByTestId("attempt-history-section");
-    await expect(historySection).toBeVisible();
-    await expect(
-      historySection.getByText("Sign in to view your attempt history"),
-    ).toBeVisible();
+    await expect(page.getByTestId("attempt-history-section")).toHaveCount(0);
 
     // AC 11: GuideMascot remains closed by default after > 1s and toggles on demand
     const mascotTrigger = page.getByRole("button", {
@@ -144,7 +141,7 @@ test.describe("QA Audit Critical & High Remediation E2E", () => {
     await expect(mascotTrigger).toHaveAttribute("aria-expanded", "false");
 
     await page.goto("/listening-reading", { waitUntil: "networkidle" });
-    await expect(page.getByTestId("attempt-history-section")).toBeVisible();
+    await expect(page.getByTestId("attempt-history-section")).toHaveCount(0);
 
     expect(forbiddenCalls).toEqual([]);
     expect(unauthorizedResponses).toEqual([]);
@@ -260,7 +257,9 @@ test.describe("QA Audit Critical & High Remediation E2E", () => {
 
   test("AC 9, AC 12 & AC 14: LearnerNav Practice by Part links to /listening-reading and GuideMascot is suppressed on active practice routes", async ({
     page,
+    context,
   }) => {
+    await loginAsUser(context);
     await stubPing(page);
     const hygiene = attachConsoleAndNetworkHygiene(page);
     const examId = "33333333-3333-4333-8333-333333333333";

@@ -3,14 +3,28 @@
  * signed-in user. Keep this list to browser page paths; API handlers must
  * validate their caller independently.
  */
-export const protectedRoutePrefixes: readonly string[] = ["/profile", "/admin"];
+export const protectedRoutePrefixes: readonly string[] = [
+  "/profile",
+  "/admin",
+  "/history",
+  "/exams/lr",
+  "/speaking/tests",
+  "/speaking/exercises",
+  "/speaking/attempts",
+  "/writing/tests",
+  "/writing/attempts",
+];
+
+const exerciseDetail =
+  /^\/(?:listening|reading|writing)\/practice\/\d+\/[^/]+(?:\/|$)/;
 
 export function isProtectedPath(
   pathname: string,
   paths: readonly string[] = protectedRoutePrefixes,
 ) {
-  return paths.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  return (
+    (paths === protectedRoutePrefixes && exerciseDetail.test(pathname)) ||
+    paths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
   );
 }
 
@@ -33,7 +47,12 @@ export function safeReturnTo(
   try {
     const base = "https://toeicmaster.local";
     const url = new URL(value, base);
-    if (url.origin !== base || !isProtectedPath(url.pathname, paths))
+    const flashcards =
+      paths === protectedRoutePrefixes && url.pathname === "/flashcards";
+    if (
+      url.origin !== base ||
+      (!flashcards && !isProtectedPath(url.pathname, paths))
+    )
       return "/";
     return `${url.pathname}${url.search}`;
   } catch {

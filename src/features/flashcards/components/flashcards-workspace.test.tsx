@@ -91,6 +91,31 @@ function renderWorkspace(
 }
 
 describe("flashcards workspace account isolation", () => {
+  it("prompts a guest to sign in before creating a deck", async () => {
+    const user = userEvent.setup();
+    renderWorkspace(null);
+    await user.click(
+      await screen.findByRole("button", { name: "Create new deck" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Sign in to continue" }),
+    ).toBeVisible();
+    expect(readFlashcardStore(null).customDecks).toEqual([]);
+  });
+
+  it("prompts a guest to sign in before adding a word", async () => {
+    const user = userEvent.setup();
+    renderWorkspace(null, sampleDeck.slug);
+    await user.click(
+      await screen.findByRole("button", { name: "Add new word" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Sign in to continue" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("textbox", { name: /English term/i }),
+    ).not.toBeInTheDocument();
+  });
   it("keeps updates to a local deck and preserves it after deleting the last word", async () => {
     const user = userEvent.setup();
     const localDeck = { ...remoteDeck, id: "custom-local-deck" };

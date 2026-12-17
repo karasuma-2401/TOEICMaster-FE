@@ -5,6 +5,7 @@ import {
   ids,
   testSummaryDto,
 } from "../../src/features/speaking/testing/fixtures";
+import { loginAsUser } from "./learner-writing-helpers";
 
 declare global {
   interface Window {
@@ -15,8 +16,10 @@ declare global {
 
 test("Speaking keeps one capture stream across device check and eleven answers", async ({
   page,
+  context,
 }) => {
   test.setTimeout(90000);
+  await loginAsUser(context);
   await page.addInitScript(() => {
     const state = window as Window & {
       __micCalls: number;
@@ -162,7 +165,9 @@ test("Speaking keeps one capture stream across device check and eleven answers",
 
 test("opening a submitted Speaking attempt never requests a microphone", async ({
   page,
+  context,
 }) => {
+  await loginAsUser(context);
   await page.addInitScript(() => {
     (window as Window & { __micCalls: number }).__micCalls = 0;
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {

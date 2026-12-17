@@ -60,8 +60,20 @@ test.describe("Learner Writing - Test Library, Overview & Practice (/writing)", 
   }) => {
     await page.goto("/writing");
 
-    await page.getByRole("link", { name: "Exercises", exact: true }).click();
-    await expect(page).toHaveURL(/\/writing\/practice\/1/);
+    await expect(
+      page.getByRole("heading", { name: "TOEIC Writing Simulation Test 02" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("navigation", {
+        name: "Choose Writing tests or exercises",
+      }),
+    ).toHaveCount(0);
+    await page
+      .getByTestId("practice-sidebar")
+      .getByRole("list", { name: "Exercises" })
+      .getByRole("link", { name: "Writing" })
+      .click();
+    await expect(page).toHaveURL(/\/writing\/practice\/1/, { timeout: 15000 });
     await expect(
       page.getByRole("heading", { name: "Writing Exercises", level: 1 }),
     ).toBeVisible();
@@ -169,4 +181,52 @@ test.describe("Learner Writing - Test Library, Overview & Practice (/writing)", 
       page.getByRole("heading", { name: "Writing Results" }),
     ).toBeVisible();
   });
+});
+
+test("guests must sign in and return to the selected Writing test", async ({
+  page,
+  context,
+}) => {
+  await new MockWritingLearnerBackend().setupRoutes(page);
+  const user = {
+    id: "user-learner-01",
+    displayName: "Learner User",
+    email: "learner@example.com",
+  };
+  let signedIn = false;
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({
+      json: signedIn ? { status: "authenticated", user } : { status: "guest" },
+    }),
+  );
+  await page.route("**/api/auth/login", async (route) => {
+    await loginAsUser(context);
+    signedIn = true;
+    await route.fulfill({ json: { user } });
+  });
+  await page.goto("/writing");
+  await expect(
+    page.getByRole("link", { name: "History", exact: true }),
+  ).toHaveCount(0);
+  const testCard = page.locator("article", {
+    hasText: "TOEIC Writing Simulation Test 02",
+  });
+  await testCard.getByRole("link", { name: "Start Writing" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign in to continue" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/writing$/);
+  const signIn = dialog.getByRole("link", { name: "Sign in" });
+  const selectedTest = "/writing/tests/test-pub-02?mode=full";
+  await expect(signIn).toHaveAttribute(
+    "href",
+    "/login?next=%2Fwriting%2Ftests%2Ftest-pub-02%3Fmode%3Dfull",
+  );
+  await signIn.click();
+  await page.locator("#email").fill(user.email);
+  await page.locator("#password").fill("test-password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(new URL(selectedTest, page.url()).href);
+  await expect(
+    page.getByRole("heading", { name: "TOEIC Writing Simulation Test 02" }),
+  ).toBeVisible();
 });

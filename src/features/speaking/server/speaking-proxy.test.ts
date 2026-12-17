@@ -12,7 +12,7 @@ afterEach(() => {
 const origin = { Origin: "http://localhost:3000" };
 
 describe("Speaking BFF proxy", () => {
-  it("forwards query strings and gives attempts an anonymous owner", async () => {
+  it("forwards catalog query strings and rejects guest attempt creation", async () => {
     vi.stubEnv("API_BASE_URL", "http://api:8080");
     const fetchMock = vi.fn().mockResolvedValue(Response.json({}));
     vi.stubGlobal("fetch", fetchMock);
@@ -53,13 +53,8 @@ describe("Speaking BFF proxy", () => {
     expect(String(fetchMock.mock.calls[2][0])).toBe(
       `http://api:8080/api/v1/speaking/exercises/${ids.test}`,
     );
-    const headers = fetchMock.mock.calls[3][1].headers as Headers;
-    expect(headers.get("X-Speaking-Anonymous-Session")).toMatch(
-      /^[0-9a-f-]{36}$/,
-    );
-    expect(response.headers.get("set-cookie")).toContain(
-      "toeicmaster_speaking_anonymous=",
-    );
+    expect(response.status).toBe(401);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("passes recordings through as multipart and enforces the size limit", async () => {
@@ -245,7 +240,7 @@ describe("Speaking BFF proxy", () => {
         headers: { ...origin, "Content-Type": "application/json" },
         body: JSON.stringify({ pad: "x".repeat(jsonBodyLimit) }),
       }),
-      ["attempts"],
+      ["attempts", ids.attempt, "evaluation-consent"],
       "POST",
     );
 

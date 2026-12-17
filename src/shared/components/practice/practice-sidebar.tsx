@@ -15,7 +15,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useId, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { getSession } from "@/features/auth/api";
 import { BrandMark } from "@/features/user/components/brand-mark";
 import {
   activeNavKey,
@@ -44,7 +51,37 @@ export function PracticeSidebarNav({
 }: {
   collapsed?: boolean;
 }) {
-  const active = activeNavKey(usePathname());
+  const pathname = usePathname();
+  const active = activeNavKey(pathname);
+  const [hasSession, setHasSession] = useState(false);
+  useEffect(() => {
+    let active = true;
+    let request = 0;
+    function checkSession() {
+      const current = ++request;
+      void getSession().then(
+        (session) => {
+          if (active && current === request)
+            setHasSession(session.status !== "guest");
+        },
+        () => {
+          if (active && current === request) setHasSession(false);
+        },
+      );
+    }
+    function handleLogout() {
+      request++;
+      setHasSession(false);
+    }
+    checkSession();
+    window.addEventListener("focus", checkSession);
+    window.addEventListener("auth:logout", handleLogout);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", checkSession);
+      window.removeEventListener("auth:logout", handleLogout);
+    };
+  }, [pathname]);
   const idPrefix = useId();
   const renderLink = (link: PracticeNavLink, groupLabel?: string) => {
     const current = link.key === active;
@@ -105,7 +142,9 @@ export function PracticeSidebarNav({
       <ul
         className={`flex flex-col border-t border-[#ece9e5] ${collapsed ? "gap-1 pt-3" : "gap-0.5 pt-4"}`}
       >
-        {practiceNavLinks.map((link) => renderLink(link))}
+        {practiceNavLinks
+          .filter((link) => hasSession || link.key !== "history")
+          .map((link) => renderLink(link))}
       </ul>
     </nav>
   );

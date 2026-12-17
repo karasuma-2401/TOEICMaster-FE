@@ -43,8 +43,6 @@ function skillFor(part: SpeakingPart): ExamLibrarySkill {
       `Part ${part}`,
     ].join(" · "),
     maxScore: 200,
-    examHref: "/speaking",
-    exerciseHref: "/speaking/parts/1",
   };
 }
 

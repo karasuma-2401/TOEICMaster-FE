@@ -1,9 +1,20 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExamLibrary, type ExamLibrarySkill } from "./exam-library";
 import type { ExamLibraryItem } from "./exam-library-model";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/auth/api", () => ({
+  getSession: vi.fn().mockResolvedValue({ status: "authenticated" }),
+}));
 
 const skill: ExamLibrarySkill = {
   id: "speaking",
@@ -11,8 +22,6 @@ const skill: ExamLibrarySkill = {
   tagline: "Tagline",
   format: "11 questions · ~20 min · 0-200 pts · 5 Parts",
   maxScore: 200,
-  examHref: "/speaking",
-  exerciseHref: "/speaking/parts/1",
 };
 
 const items: ExamLibraryItem[] = Array.from({ length: 7 }, (_, index) => ({
@@ -59,17 +68,13 @@ describe("ExamLibrary", () => {
     ).toHaveAttribute("href", "/speaking/tests/t7");
   });
 
-  it("links between the skill's tests and exercises", () => {
+  it("leaves the tests and exercises navigation to the sidebar", () => {
     renderLibrary();
-    const nav = screen.getByRole("navigation", {
-      name: "Choose Speaking tests or exercises",
-    });
     expect(
-      within(nav).getByRole("link", { name: "Mock Tests" }),
-    ).toHaveAttribute("aria-current", "page");
-    expect(
-      within(nav).getByRole("link", { name: "Exercises" }),
-    ).toHaveAttribute("href", "/speaking/parts/1");
+      screen.queryByRole("navigation", {
+        name: "Choose Speaking tests or exercises",
+      }),
+    ).not.toBeInTheDocument();
   });
 
   it("pages six tests at a time", async () => {
@@ -117,7 +122,12 @@ describe("ExamLibrary", () => {
         {
           ...items[0],
           difficulty: "EASY",
-          action: { onStart, starting: false, disabled: false },
+          action: {
+            onStart,
+            returnTo: "/speaking/exercises/t1/practice",
+            starting: false,
+            disabled: false,
+          },
         },
         { ...items[1], difficulty: "HARD" },
       ],
@@ -131,7 +141,7 @@ describe("ExamLibrary", () => {
       "page",
     );
     await user.click(screen.getByRole("button", { name: "Practice Speaking" }));
-    expect(onStart).toHaveBeenCalledOnce();
+    await waitFor(() => expect(onStart).toHaveBeenCalledOnce());
     await user.selectOptions(
       screen.getByRole("combobox", { name: "Difficulty" }),
       "HARD",

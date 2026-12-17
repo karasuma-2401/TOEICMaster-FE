@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SignedInLink } from "@/features/auth/components/sign-in-gate";
 import { useEffect, useState } from "react";
 import { getLrCatalog } from "@/features/lr-exam/api";
 import { getSpeakingTests } from "@/features/speaking/api";
@@ -121,12 +121,12 @@ export function FeaturedExams() {
             {exam.facts}
           </p>
           <div className="mt-4">
-            <Link
+            <SignedInLink
               className={index === 0 ? primaryAction : secondaryAction}
               href={exam.href}
             >
               Start Test
-            </Link>
+            </SignedInLink>
           </div>
         </article>
       ))}

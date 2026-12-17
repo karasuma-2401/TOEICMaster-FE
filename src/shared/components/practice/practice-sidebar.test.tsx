@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSession } from "@/features/auth/api";
 import { PracticeSidebar, PracticeSidebarNav } from "./practice-sidebar";
 
 const navigation = vi.hoisted(() => ({ pathname: "/pronunciation" }));
@@ -10,7 +11,14 @@ vi.mock("next/navigation", () => ({
   usePathname: () => navigation.pathname,
 }));
 
+vi.mock("@/features/auth/api", () => ({ getSession: vi.fn() }));
+
 beforeEach(() => {
+  vi.mocked(getSession).mockResolvedValue({
+    status: "authenticated",
+    user: { id: "1", email: "qa@example.com", displayName: "QA" },
+  });
+
   navigation.pathname = "/pronunciation";
   window.localStorage.clear();
 });
@@ -21,9 +29,10 @@ afterEach(() => {
 });
 
 describe("PracticeSidebar", () => {
-  it("renders icons alongside labels when expanded", () => {
+  it("renders icons alongside labels when expanded", async () => {
     render(<PracticeSidebarNav />);
 
+    await screen.findByRole("link", { name: "History" });
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(10);
     links.forEach((link) => {
@@ -40,9 +49,10 @@ describe("PracticeSidebar", () => {
     expect(screen.getByText("History")).toBeVisible();
   });
 
-  it("renders icon-only links with accessible names and tooltips when collapsed", () => {
+  it("renders icon-only links with accessible names and tooltips when collapsed", async () => {
     render(<PracticeSidebarNav collapsed />);
 
+    await screen.findByRole("link", { name: "History" });
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(10);
     links.forEach((link) => {

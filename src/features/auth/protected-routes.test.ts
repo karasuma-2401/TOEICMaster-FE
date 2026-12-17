@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { authUrl, isProtectedPath, safeReturnTo } from "./protected-routes";
 
+it("protects exam and exercise entry pages while allowing guests to browse libraries", () => {
+  for (const href of [
+    "/exams/lr/test-1",
+    "/speaking/tests/test-2/practice?mode=full",
+    "/speaking/exercises/item-1/practice",
+    "/writing/tests/test-3?mode=full",
+    "/writing/practice/2/item-3",
+    "/reading/practice/5/item-2",
+    "/listening/practice/1/item-1",
+    "/history",
+  ]) {
+    expect(isProtectedPath(href.split("?")[0])).toBe(true);
+    expect(safeReturnTo(href)).toBe(href);
+  }
+  expect(isProtectedPath("/reading/practice/5")).toBe(false);
+  expect(isProtectedPath("/speaking")).toBe(false);
+  expect(isProtectedPath("/flashcards")).toBe(false);
+  expect(safeReturnTo("/flashcards?deck=travel")).toBe(
+    "/flashcards?deck=travel",
+  );
+});
+
 const paths = ["/dashboard", "/practice"] as const;
 
 describe("protected routes", () => {
