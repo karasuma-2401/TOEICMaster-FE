@@ -135,6 +135,23 @@ describe("Admin Users dialogs", () => {
     expect(lockAdminUser).toHaveBeenCalledWith("usr-1");
   });
 
+  it("explains how the user can reset their password with the emailed code", () => {
+    render(
+      <ConfirmUserActionDialog
+        action="reset"
+        onClose={vi.fn()}
+        onDone={vi.fn()}
+        user={user}
+      />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Send password reset?" });
+    expect(dialog).toHaveTextContent(
+      "A six-digit password reset code will be emailed to minh@example.com.",
+    );
+    expect(dialog).toHaveTextContent("open Forgot password");
+    expect(dialog).toHaveTextContent("I already have a code");
+  });
+
   it("opens an enabled, keyboard-accessible row action menu", async () => {
     const userEvents = userEvent.setup();
     const onSelect = vi.fn();

@@ -34,6 +34,11 @@ export function ForgotPasswordPanel() {
     setEmailError(errors.email);
     setNotice(undefined);
     if (Object.keys(errors).length > 0) return;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (submitter?.getAttribute("value") === "existing-code") {
+      setView("verification");
+      return;
+    }
     setPending(true);
     try {
       await requestPasswordReset(email);
@@ -125,6 +130,14 @@ export function ForgotPasswordPanel() {
           type="submit"
         >
           {pending ? "Sending..." : "Send verification code"}
+        </button>
+        <button
+          className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl text-sm font-semibold text-[var(--tm-brand)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-ring)]"
+          disabled={pending}
+          type="submit"
+          value="existing-code"
+        >
+          I already have a code
         </button>
       </form>
       {notice && (

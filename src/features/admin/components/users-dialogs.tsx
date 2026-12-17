@@ -334,7 +334,8 @@ const confirmCopy: Record<
   reset: {
     title: "Send password reset?",
     confirm: "Send reset email",
-    body: (user) => `A password reset link will be emailed to ${user.email}.`,
+    body: (user) =>
+      `A six-digit password reset code will be emailed to ${user.email}. The user can open Forgot password, enter their email address, and select “I already have a code” to use the code.`,
     done: (user) => `Password reset email sent to ${user.email}.`,
     fallback: "Unable to send password reset.",
     destructive: false,

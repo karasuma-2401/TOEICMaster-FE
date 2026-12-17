@@ -580,7 +580,9 @@ test.describe("History, Profile, and L&R Flow", () => {
     await expect(page.getByRole("tablist")).toHaveCount(0);
     await expect(page.getByTestId("profile-section-details")).toBeVisible();
     await expect(page.getByTestId("profile-section-history")).toBeVisible();
-    await expect(page.getByTestId("profile-section-security")).toBeVisible();
+    await expect(page.getByTestId("profile-section-security")).toContainText(
+      "Changing your password revokes all existing refresh tokens.",
+    );
     await expect(page.getByTestId("profile-section-settings")).toBeVisible();
     const dobInput = page.getByLabel("Date of birth");
     await expect(dobInput).toHaveValue("1998-05-12");

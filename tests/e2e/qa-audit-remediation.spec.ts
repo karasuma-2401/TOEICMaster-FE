@@ -51,6 +51,48 @@ async function stubPing(page: Page) {
 }
 
 test.describe("QA Audit Critical & High Remediation E2E", () => {
+  test("Reading shows the guest notice before the exercise and prompts sign-in", async ({
+    page,
+    context,
+  }) => {
+    await stubPing(page);
+    await page.route("**/api/lr/lr-practice/parts/5/items?**", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              id: "item-1",
+              part: 5,
+              kind: "single",
+              code: "P5-01",
+              topic: "Office announcement",
+              difficulty: "easy",
+              questionCount: 1,
+            },
+          ],
+          pageNumber: 1,
+          pageSize: 50,
+          totalCount: 1,
+          totalPages: 1,
+        },
+      }),
+    );
+    await page.goto("/reading/practice/5");
+    const notice = page.getByRole("complementary", { name: "Guest mode" });
+    await expect(notice).toContainText("Sign in to start an exercise");
+    await page.getByRole("link", { name: "Practice Reading" }).click();
+    const dialog = page.getByRole("dialog", { name: "Sign in to continue" });
+    await expect(dialog.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Freading%2Fpractice%2F5%2Fitem-1",
+    );
+    await expect(page).toHaveURL(/\/reading\/practice\/5$/);
+
+    await loginAsUser(context);
+    await page.reload();
+    await expect(notice).toHaveCount(0);
+  });
+
   test("AC 7 & AC 11: guest / and /listening-reading settle networkidle with zero 401/refresh calls and closed opt-in GuideMascot", async ({
     page,
   }) => {

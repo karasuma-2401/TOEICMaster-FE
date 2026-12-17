@@ -103,9 +103,9 @@ export function ProfileWorkspace({
             <ChangePasswordForm hasPassword={profile.hasPassword} />
           </div>
           <p className="mt-5 border-t border-[#ece9e5] pt-4 text-xs leading-5 text-[#6b655f]">
-            When you change your password, other active sessions remain valid
-            until they expire. Sign out on devices you no longer use to revoke
-            access.
+            Changing your password revokes all existing refresh tokens.
+            Already-issued access tokens may work until they expire. Sign in
+            again to renew your session.
           </p>
         </div>
       </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSession } from "@/features/auth/api";
 import { AttemptHistorySection } from "@/features/history/components/attempt-history-section";
 import {
@@ -254,9 +254,11 @@ export function ListeningReadingLibrary({ skill }: { skill: Skill }) {
 export function ListeningReadingPractice({
   skill,
   part,
+  notice,
 }: {
   skill: PracticeSkill;
   part: string;
+  notice?: ReactNode;
 }) {
   const { name } = skills[skill];
   const parts = partsOf(skill);
@@ -358,6 +360,7 @@ export function ListeningReadingPractice({
       items={items}
       kind="exercise"
       loading={loading}
+      notice={notice}
       onRetry={handleRetry}
       partLinks={parts.map(([number, info]) => ({
         href: `/${skill}/practice/${number}`,

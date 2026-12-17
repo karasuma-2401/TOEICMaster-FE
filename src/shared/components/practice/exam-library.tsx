@@ -241,6 +241,7 @@ export function ExamLibrary({
   skill,
   kind = "exam",
   header,
+  notice,
   items,
   partLinks,
   skillLinks,
@@ -255,6 +256,7 @@ export function ExamLibrary({
   skill: ExamLibrarySkill;
   kind?: ExamLibraryKind;
   header: ReactNode;
+  notice?: ReactNode;
   items: ExamLibraryItem[];
   partLinks?: { href: string; label: string; active: boolean }[];
   skillLinks?: { href: string; label: string; active: boolean }[];
@@ -294,6 +296,7 @@ export function ExamLibrary({
         id="main-content"
         tabIndex={-1}
       >
+        {notice}
         <nav aria-label="Breadcrumb" className="text-[13px] text-(--sp-ink-2)">
           <ol className="flex flex-wrap gap-1">
             <li>
