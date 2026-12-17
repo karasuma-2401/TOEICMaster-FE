@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 
 const DEFAULT_PORT = 3100;
-const BASE_TMP = "/tmp";
+const BASE_TMP = process.platform === "win32" ? os.tmpdir() : "/tmp";
+const require = createRequire(import.meta.url);
 
 function getPaths(runId) {
   const root = path.join(BASE_TMP, `toeicmaster-fe-verify-${runId}`);
@@ -108,12 +111,14 @@ export async function launch(runId, rawPort) {
     ADMIN_PREVIEW: process.env.ADMIN_PREVIEW || "true",
   };
 
-  const child = spawn("npx", ["next", "dev", "--port", String(port)], {
+  const nextCli = require.resolve("next/dist/bin/next");
+  const child = spawn(process.execPath, [nextCli, "dev", "--port", String(port)], {
     stdio: ["ignore", logFd, logFd],
     detached: true,
     env,
   });
 
+  fs.closeSync(logFd);
   child.unref();
 
   const pid = child.pid;
@@ -311,22 +316,28 @@ export async function drive(runId, featureName = "flashcards") {
     fs.writeFileSync(path.join(evidenceDir, "auth-summary.txt"), "Login page validated client-side error states.", "utf8");
     log(`Saved screenshot to ${screenshotPath}`);
   } else if (featureName === "listening-reading") {
-    log("Mocking BFF /api/auth/session and /api/lr/** endpoints (backend not running)");
-    // AttemptHistorySection reads the session first; guests never fetch history.
-    await page.route("**/api/auth/session", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          status: "authenticated",
-          user: {
-            id: "verify-learner-01",
-            displayName: "Verify Learner",
-            email: "learner@toeicmaster.local",
-            role: "USER",
-          },
-        }),
-      });
+    log("Mocking the learner session, profile, and L&R BFF endpoints");
+    const learner = {
+      id: "verify-learner-01",
+      displayName: "Verify Learner",
+      email: "learner@toeicmaster.local",
+      role: "USER",
+    };
+    await page.route("**/api/auth/session", (route) =>
+      route.fulfill({ json: { status: "authenticated", user: learner } }),
+    );
+    // UserMenu loads the profile for an authenticated learner.
+    await page.route("**/api/profile", (route) =>
+      route.fulfill({ json: { ...learner, avatarUrl: null } }),
+    );
+    const unauthorized = [];
+    page.on("response", (response) => {
+      const url = new URL(response.url());
+      if (
+        url.origin === baseUrl &&
+        url.pathname.startsWith("/api/") &&
+        response.status() === 401
+      ) unauthorized.push(url.pathname);
     });
 
     await page.route("**/api/lr/exams/lr", async (route) => {
@@ -382,11 +393,13 @@ export async function drive(runId, featureName = "flashcards") {
 
     const screenshotPath = path.join(evidenceDir, "listening-reading.png");
     await captureSettledScreenshot(page, screenshotPath);
+    expect(unauthorized).toEqual([]);
     fs.writeFileSync(
       path.join(evidenceDir, "lr-summary.txt"),
       [
         "Listening & Reading library page settled with mocked BFF responses (BE not running).",
-        "Mocked endpoints: GET /api/auth/session (authenticated learner), GET /api/lr/exams/lr (2 published tests), GET /api/lr/exam-attempts/history (empty attempt history).",
+        "Mocked endpoints: GET /api/auth/session, GET /api/profile, GET /api/lr/exams/lr, and GET /api/lr/exam-attempts/history.",
+        "Verified that no local API requests returned HTTP 401.",
         "Verified rendered test cards and settled empty attempt history section (no loading spinners).",
       ].join("\n"),
       "utf8",
@@ -497,11 +510,13 @@ export async function cleanup(runId) {
   const { pid, port } = state;
 
   console.log(`[Cleanup] Terminating exact PID ${pid} started by this verification run...`);
-  try {
-    process.kill(-pid, "SIGTERM");
-  } catch {
+  if (process.platform === "win32") {
+    spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+      windowsHide: true,
+    });
+  } else {
     try {
-      process.kill(pid, "SIGTERM");
+      process.kill(-pid, "SIGTERM");
     } catch {
       // Process already dead.
     }
@@ -519,7 +534,7 @@ export async function cleanup(runId) {
     await new Promise((r) => setTimeout(r, 200));
   }
 
-  if (!portReleased) {
+  if (!portReleased && process.platform !== "win32") {
     try {
       process.kill(-pid, "SIGKILL");
     } catch {
@@ -529,6 +544,10 @@ export async function cleanup(runId) {
         // Ignore
       }
     }
+  }
+
+  if (!portReleased && !(await checkPortFree(port))) {
+    throw new Error(`Port ${port} is still in use. Runtime state retained at ${stateFile}.`);
   }
 
   // Delete runtime scratch directory, but preserve evidence directory!
