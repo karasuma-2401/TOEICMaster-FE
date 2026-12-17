@@ -48,6 +48,79 @@ describe("ListeningReadingPracticeDetail", () => {
     vi.clearAllMocks();
   });
 
+  it("keeps Part 1 options audio-only until grading reveals the transcript in the review", async () => {
+    mockedGetDetail.mockResolvedValue({
+      id: "photo-1",
+      part: 1,
+      kind: "single",
+      code: "P1-001",
+      topic: "Photographs",
+      difficulty: null,
+      context: "Photo session transcript",
+      audioUrl: "/photo.mp3",
+      imageUrl: "/photo.jpg",
+      questions: [
+        {
+          id: "q-1",
+          ordinal: 1,
+          code: null,
+          prompt: null,
+          optionA: "A person is sitting.",
+          optionB: "A person is running.",
+          optionC: "A person is cooking.",
+          optionD: "A person is driving.",
+        },
+      ],
+    });
+    mockedSubmit.mockResolvedValue({
+      itemId: "photo-1",
+      totalQuestions: 1,
+      correctCount: 1,
+      incorrectCount: 0,
+      questions: [
+        {
+          questionId: "q-1",
+          ordinal: 1,
+          selectedKey: "A",
+          correctKey: "A",
+          isCorrect: true,
+          translation: null,
+          explanation: "The person is seated.",
+        },
+      ],
+    });
+
+    render(
+      <ListeningReadingPracticeDetail
+        skill="listening"
+        part="1"
+        itemId="photo-1"
+      />,
+    );
+
+    const firstOption = await screen.findByRole("radio", { name: "A." });
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(
+      screen.getByRole("heading", { name: "Listening Audio" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("A person is sitting.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Photo session transcript"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(firstOption);
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    const transcript = await screen.findByRole("heading", {
+      name: "Transcript",
+    });
+    const review = within(transcript.parentElement!);
+    expect(review.getByText(/A person is sitting/)).toBeInTheDocument();
+    expect(review.getByText("Photo session transcript")).toBeInTheDocument();
+    expect(screen.getByText("The person is seated.")).toBeInTheDocument();
+    expect(firstOption).toBeDisabled();
+  });
+
   it("links to /login?next=... when submitting without authentication returns 401", async () => {
     mockedGetDetail.mockResolvedValue({
       id: "item-1",
