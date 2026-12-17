@@ -9,11 +9,16 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { AdminWritingContentPage } from "./admin-writing-pages";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), archive: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  archive: vi.fn(),
+  upload: vi.fn(),
+}));
 vi.mock("@/features/writing/admin-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/writing/admin-api")>()),
   listWritingExercises: mocks.list,
   archiveWritingExercise: mocks.archive,
+  uploadWritingImage: mocks.upload,
 }));
 vi.mock("@/features/admin/components/content/content-tabs", () => ({
   ContentTabs: () => null,
@@ -107,4 +112,46 @@ it("confirms exercise archiving with an accessible ConfirmDialog instead of wind
   fireEvent.click(screen.getByTestId("confirm-dialog-confirm"));
   await screen.findByText("Exercise archived.");
   expect(mocks.archive).toHaveBeenCalledWith("exercise-1", 3);
+});
+
+it.each([1, 2, 3] as const)(
+  "offers the Part %i Excel template in the import dialog",
+  async (part) => {
+    mocks.list.mockResolvedValue({ items: [], totalCount: 0 });
+    render(<AdminWritingContentPage part={part} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Import Excel/ }),
+    );
+    const link = screen.getByRole("link", { name: "Download Excel template" });
+    expect(link).toHaveAttribute(
+      "href",
+      `/templates/writing-part-${part}-import-template.xlsx`,
+    );
+    expect(link).toHaveAttribute("download");
+  },
+);
+
+it("requires meaningful Part 1 image alt text before uploading an image", async () => {
+  mocks.list.mockResolvedValue({ items: [], totalCount: 0 });
+  render(<AdminWritingContentPage part={1} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Add exercise/ }));
+  const alt = screen.getByRole("textbox", { name: "Image alt text *" });
+  expect(alt).toBeRequired();
+  fireEvent.change(alt, { target: { value: "   " } });
+  fireEvent.change(screen.getByLabelText(/Prompt image/), {
+    target: {
+      files: [new File(["image"], "prompt.png", { type: "image/png" })],
+    },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Keyword 1 *" }), {
+    target: { value: "office" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Keyword 2 *" }), {
+    target: { value: "desk" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save exercise" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Enter image alt text.",
+  );
+  expect(mocks.upload).not.toHaveBeenCalled();
 });

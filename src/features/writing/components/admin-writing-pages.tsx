@@ -213,6 +213,10 @@ async function saveDraft(draft: Draft, imageFile: File | null) {
     (!question.prompt || question.minimumWordCount < 1)
   )
     return "Part 3 requires a prompt and minimum word count.";
+  const imageAlt = draft.imageAlt.trim();
+  if (draft.part === 1 && !imageAlt) return "Enter image alt text.";
+  if (imageAlt.length > 300)
+    return "Image alt text must be 300 characters or fewer.";
   const uploaded = imageFile ? await uploadWritingImage(imageFile) : null;
   const input: WritingExerciseInput = {
     part: draft.part,
@@ -223,7 +227,7 @@ async function saveDraft(draft: Draft, imageFile: File | null) {
     rubricNotes: base.rubricNotes,
     modelAnswer: base.modelAnswer,
     imageAssetId: uploaded?.id ?? draft.imageAssetId,
-    imageAlt: draft.imageAlt || null,
+    imageAlt: imageAlt || null,
     keywordOne: draft.keywordOne || null,
     keywordTwo: draft.keywordTwo || null,
     sender: draft.sender || null,
@@ -274,6 +278,7 @@ function Drawer({
           <input
             className="mt-1.5 h-11 w-full rounded-xl border border-[var(--admin-border)] px-3 font-normal"
             min={number ? 1 : undefined}
+            required={key === "imageAlt"}
             onChange={(e) =>
               update(
                 key,
@@ -373,7 +378,7 @@ function Drawer({
                 {input("Keyword 1 *", "keywordOne")}
                 {input("Keyword 2 *", "keywordTwo")}
               </div>
-              {input("Image alt text", "imageAlt")}
+              {input("Image alt text *", "imageAlt")}
             </>
           )}
           {draft.part === 2 && (
@@ -552,15 +557,17 @@ function ImportDialog({
         <header className="border-b border-[var(--admin-border)] p-6 pr-14">
           <h2 className="text-xl font-bold">Import Writing Part {part}</h2>
           <DialogDescription className="mt-1 text-sm text-[var(--admin-muted)]">
-            Each Part uses its own Excel structure.
+            Use the Excel template for this Part.
           </DialogDescription>
         </header>
         <div className="p-6">
-          <p className="mb-3 text-xs text-[var(--admin-muted)]">
-            Prepare the file with the columns below
-            {part === 1 ? ", upload images and fill in ImageAssetId" : ""}, then
-            select a file to validate before importing.
-          </p>
+          <a
+            className="mb-3 inline-flex rounded text-sm font-semibold text-[var(--admin-ink-soft)] underline decoration-[var(--admin-border)] underline-offset-4 hover:text-[var(--admin-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-brand-red)]"
+            download
+            href={`/templates/writing-part-${part}-import-template.xlsx`}
+          >
+            Download Excel template
+          </a>
           <p className="mb-3 text-xs text-[var(--admin-muted)]">
             Required columns: Code, Topic, Difficulty, Status,{" "}
             {part === 1
@@ -569,6 +576,7 @@ function ImportDialog({
                 ? "Sender, Recipient, Subject, EmailBody, Directions"
                 : "Prompt, MinimumWordCount"}
             . RubricNotes and ModelAnswer are optional.
+            {part === 3 && " Outline is also optional."}
           </p>
           {part === 1 && (
             <label className="mb-4 block text-sm font-semibold">

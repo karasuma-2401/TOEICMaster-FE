@@ -126,6 +126,7 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
     result?.questions.map((question) => [question.questionId, question]) ?? [],
   );
 
+  const isListeningPartOne = skill === "listening" && detail?.part === 1;
   const answeredCount = Object.keys(answers).length;
   const totalQuestions = detail?.questions.length ?? 0;
 
@@ -231,7 +232,7 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
               />
             )}
 
-            {detail.context && skill === "listening" && (
+            {detail.context && skill === "listening" && !isListeningPartOne && (
               <section className="mb-6 whitespace-pre-wrap rounded-xl border border-[var(--tm-border)] bg-[var(--tm-surface)] p-6">
                 <h2 className="mb-3 font-semibold text-[var(--tm-ink)]">
                   Transcript
@@ -343,7 +344,7 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
 
                             <span className="min-w-0 flex-1 text-sm leading-6 text-[var(--tm-ink)]">
                               <strong className="mr-2">{key}.</strong>
-                              {value}
+                              {!isListeningPartOne && value}
                             </span>
 
                             {result && correct && (
@@ -387,6 +388,27 @@ export function ListeningReadingPracticeDetail({ skill, part, itemId }: Props) {
                             <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[var(--tm-ink-soft)]">
                               {questionResult.explanation}
                             </p>
+                          </div>
+                        )}
+                        {isListeningPartOne && (
+                          <div>
+                            <h3 className="text-sm font-semibold text-[var(--tm-ink)]">
+                              Transcript
+                            </h3>
+                            {index === 0 && detail.context && (
+                              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[var(--tm-ink-soft)]">
+                                {detail.context}
+                              </p>
+                            )}
+                            <ul className="mt-1 space-y-1 whitespace-pre-wrap text-sm leading-6 text-[var(--tm-ink-soft)]">
+                              {options.map(([key, value]) =>
+                                value ? (
+                                  <li key={key}>
+                                    {key}. {value}
+                                  </li>
+                                ) : null,
+                              )}
+                            </ul>
                           </div>
                         )}
                       </div>
