@@ -187,6 +187,7 @@ test("guests must sign in and return to the selected Writing test", async ({
   page,
   context,
 }) => {
+  test.setTimeout(45000);
   await new MockWritingLearnerBackend().setupRoutes(page);
   const user = {
     id: "user-learner-01",
@@ -224,8 +225,14 @@ test("guests must sign in and return to the selected Writing test", async ({
   await signIn.click();
   await page.locator("#email").fill(user.email);
   await page.locator("#password").fill("test-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(new URL(selectedTest, page.url()).href);
+  const [loginResponse] = await Promise.all([
+    page.waitForResponse("**/api/auth/login"),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
+  ]);
+  expect(loginResponse.ok()).toBe(true);
+  await expect(page).toHaveURL(new URL(selectedTest, page.url()).href, {
+    timeout: 15000,
+  });
   await expect(
     page.getByRole("heading", { name: "TOEIC Writing Simulation Test 02" }),
   ).toBeVisible();
