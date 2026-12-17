@@ -23,8 +23,6 @@ const skill: ExamLibrarySkill = {
     "Practice speaking fluency in a two-phase exam room and get evaluated across 5 criteria.",
   format: "11 questions · ~20 min · 0-200 pts · 5 Parts",
   maxScore: 200,
-  examHref: "/speaking",
-  exerciseHref: "/speaking/parts/1",
 };
 
 export function SpeakingLibrary() {

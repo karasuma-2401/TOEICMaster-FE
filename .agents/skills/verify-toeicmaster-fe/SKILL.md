@@ -25,7 +25,8 @@ PORT=3100
 .agents/skills/verify-toeicmaster-fe/scripts/launch.sh "$RUN_ID" "$PORT"
 ```
 
-The launch script starts `npx next dev --port $PORT` in the background with isolated output logging and polls `http://localhost:$PORT/api/health` until HTTP 200 is confirmed.
+The launch script starts the installed Next.js CLI with `next dev --port $PORT` in the background and polls `http://localhost:$PORT/api/health` until HTTP 200 is confirmed.
+On Windows, run the same commands through Node by calling `node .agents/skills/verify-toeicmaster-fe/scripts/verify-fe.mjs <launch|doctor|drive|cleanup> <run_id> [port_or_feature]`. Runtime and evidence files use the system temporary directory on Windows.
 It sets `ADMIN_PREVIEW=true` (development-mode bypass in `src/proxy.ts` and `src/features/admin/server/admin-preview.ts`) so `/admin/**` routes can be verified without a live backend session.
 
 ## Doctor

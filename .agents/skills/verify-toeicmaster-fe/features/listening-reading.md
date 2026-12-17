@@ -19,7 +19,7 @@ The Listening and Reading exam section provides access to standardized full-leng
 
 Preconditions:
 - The frontend server is launched and listening at `BASE_URL`.
-- When the backend is not running, the driver mocks `GET /api/lr/exams/lr` and `GET /api/lr/exam-attempts/history*` via `page.route()` to return deterministic published test and empty attempt-history payloads so the page settles without loading spinners.
+- The driver mocks `GET /api/auth/session` and `GET /api/profile` for the same learner. It also mocks `GET /api/lr/exams/lr` and `GET /api/lr/exam-attempts/history*` for deterministic published tests and an empty attempt history. The run checks that local API requests return no HTTP 401 responses.
 
 1. Navigate to the Listening & Reading library:
    `await page.goto(`${BASE_URL}/listening-reading`, { waitUntil: "domcontentloaded" });`

@@ -16,6 +16,7 @@ import {
   type ExamDifficulty,
   type ExamSort,
 } from "@/shared/components/practice/exam-library-model";
+import { writingExerciseHref } from "./writing-exercise-entry";
 import { WritingHeader } from "./writing-header";
 
 const parts = {
@@ -127,6 +128,7 @@ export function WritingPracticeLibrary({ part }: { part: 1 | 2 | 3 }) {
         meta: `1 question · Untimed · Rubric score 0-${part === 1 ? 3 : part === 2 ? 4 : 5}`,
         action: {
           onStart: () => void start(exercise.id),
+          returnTo: writingExerciseHref(part, exercise.id),
           starting: starting === exercise.id,
           disabled: starting !== null,
         },
@@ -159,8 +161,6 @@ export function WritingPracticeLibrary({ part }: { part: 1 | 2 | 3 }) {
         tagline: parts[part].description,
         format: `Part ${part} · ${parts[part].subtitle} · AI feedback`,
         maxScore: part === 1 ? 3 : part === 2 ? 4 : 5,
-        examHref: "/writing",
-        exerciseHref: "/writing/practice/1",
       }}
       sortOptions={sortOptions}
     />

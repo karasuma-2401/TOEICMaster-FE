@@ -92,8 +92,9 @@ describe("Writing BFF proxy", () => {
   it("rejects a non-JSON request body", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
+    const attemptId = "00000000-0000-0000-0000-000000000001";
     const request = new NextRequest(
-      "http://localhost:3000/api/writing/attempts",
+      `http://localhost:3000/api/writing/attempts/${attemptId}/evaluation-consent`,
       {
         method: "POST",
         headers: {
@@ -103,13 +104,16 @@ describe("Writing BFF proxy", () => {
         body: "invalid",
       },
     );
-    expect((await forwardWriting(request, ["attempts"], "POST")).status).toBe(
-      400,
+    const response = await forwardWriting(
+      request,
+      ["attempts", attemptId, "evaluation-consent"],
+      "POST",
     );
+    expect(response.status).toBe(400);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("creates an HttpOnly anonymous owner session only for a new attempt", async () => {
+  it("rejects guest test attempts", async () => {
     vi.stubEnv("API_BASE_URL", "http://api:8080");
     const fetchMock = vi
       .fn()
@@ -132,18 +136,8 @@ describe("Writing BFF proxy", () => {
 
     const response = await forwardWriting(request, ["attempts"], "POST");
 
-    expect(response.status).toBe(200);
-    expect(String(fetchMock.mock.calls[0][0])).toBe(
-      "http://api:8080/api/v1/writing/attempts",
-    );
-    const headers = fetchMock.mock.calls[0][1]?.headers as Headers;
-    expect(headers.get("X-Writing-Anonymous-Session")).toMatch(
-      /^[0-9a-f-]{36}$/i,
-    );
-    expect(response.headers.get("set-cookie")).toContain(
-      "toeicmaster_writing_anonymous=",
-    );
-    expect(response.headers.get("set-cookie")).toContain("HttpOnly");
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("does not proxy an unknown path", async () => {
@@ -159,7 +153,7 @@ describe("Writing BFF proxy", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("creates an anonymous owner when starting practice from a published exercise", async () => {
+  it("rejects guest exercise attempts", async () => {
     vi.stubEnv("API_BASE_URL", "http://api:8080");
     const fetchMock = vi
       .fn()
@@ -184,11 +178,7 @@ describe("Writing BFF proxy", () => {
       "POST",
     );
 
-    expect(response.status).toBe(201);
-    const headers = fetchMock.mock.calls[0][1]?.headers as Headers;
-    expect(headers.get("X-Writing-Anonymous-Session")).toMatch(
-      /^[0-9a-f-]{36}$/i,
-    );
-    expect(response.headers.get("set-cookie")).toContain("HttpOnly");
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

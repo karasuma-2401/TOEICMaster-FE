@@ -37,16 +37,17 @@ export async function forwardWriting(
     return problem(404, "Writing API endpoint not found.");
 
   const path = segments.join("/");
+  const startsExercise = /^exercises\/[0-9a-f-]{36}\/attempts$/i.test(path);
+  const startsAttempt =
+    method === "POST" && (path === "attempts" || startsExercise);
   const isAttemptPath =
-    path === "attempts" ||
-    path.startsWith("attempts/") ||
-    /^exercises\/[0-9a-f-]{36}\/attempts$/i.test(path);
+    path === "attempts" || path.startsWith("attempts/") || startsExercise;
   const session = sessionCookie(request);
   const hasSignedInSession =
     session !== null &&
     Date.parse(session.refreshTokenExpiresAtUtc) > Date.now();
   let anonymousSession: string | null = null;
-  if (isAttemptPath && !hasSignedInSession) {
+  if (isAttemptPath && !startsAttempt && !hasSignedInSession) {
     const cookie = request.cookies.get(anonymousCookieName)?.value;
     anonymousSession = /^[0-9a-f-]{36}$/i.test(cookie ?? "")
       ? cookie!
@@ -60,7 +61,7 @@ export async function forwardWriting(
   const response = await forwardBffRequest(request, {
     upstreamPath: `/api/v1/writing/${path}${search}`,
     method,
-    auth: "optional",
+    auth: startsAttempt ? "user" : "optional",
     bodyMode:
       method === "GET" ? "none" : acceptsEmptyBody ? "optional-json" : "json",
     maxBodyBytes: writingJsonBodyLimit,

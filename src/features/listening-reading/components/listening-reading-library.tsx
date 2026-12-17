@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { getSession } from "@/features/auth/api";
 import { AttemptHistorySection } from "@/features/history/components/attempt-history-section";
 import {
@@ -41,8 +41,6 @@ const skills = {
       "Practice listening across 4 Parts with continuous audio just like the real exam.",
     format: "100 questions · 45 minutes · 5–495 points · 4 Parts",
     maxScore: 990,
-    examHref: "/listening-reading",
-    exerciseHref: "/listening/practice/1",
   },
   reading: {
     id: "reading",
@@ -51,8 +49,6 @@ const skills = {
       "Practice reading across 3 Parts and manage your time for 100 questions.",
     format: "100 questions · 75 minutes · 5–495 points · 3 Parts",
     maxScore: 990,
-    examHref: "/listening-reading",
-    exerciseHref: "/reading/practice/5",
   },
   "listening-reading": {
     id: "listening",
@@ -61,8 +57,6 @@ const skills = {
       "Take a full 200-question Listening & Reading test in 120 minutes just like the real exam.",
     format: "200 questions · 120 minutes · 10–990 points · 7 Parts",
     maxScore: 990,
-    examHref: "/listening-reading",
-    exerciseHref: "/listening/practice/1",
   },
 } as const satisfies Record<string, ExamLibrarySkill>;
 
@@ -260,9 +254,11 @@ export function ListeningReadingLibrary({ skill }: { skill: Skill }) {
 export function ListeningReadingPractice({
   skill,
   part,
+  notice,
 }: {
   skill: PracticeSkill;
   part: string;
+  notice?: ReactNode;
 }) {
   const { name } = skills[skill];
   const parts = partsOf(skill);
@@ -364,6 +360,7 @@ export function ListeningReadingPractice({
       items={items}
       kind="exercise"
       loading={loading}
+      notice={notice}
       onRetry={handleRetry}
       partLinks={parts.map(([number, info]) => ({
         href: `/${skill}/practice/${number}`,

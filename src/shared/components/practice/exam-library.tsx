@@ -1,6 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import {
+  SignedInLink,
+  useSignInGate,
+} from "@/features/auth/components/sign-in-gate";
 import { useState, type ReactNode } from "react";
 import {
   bestExamScore,
@@ -74,9 +78,6 @@ export interface ExamLibrarySkill {
   /** Fixed test format shown beside the result count. */
   format: string;
   maxScore: number;
-  /** Targets of the test/exercise switch. */
-  examHref: string;
-  exerciseHref: string;
 }
 
 const field = `min-h-11 rounded-[10px] border border-(--sp-line) bg-white text-[15px] text-(--sp-ink) disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
@@ -136,6 +137,7 @@ function ExamCard({
   skill: ExamLibrarySkill;
   kind: ExamLibraryKind;
 }) {
+  const { requireSignIn, dialog } = useSignInGate();
   const done = item.attemptCount > 0;
   const text = copy[kind];
   const label = `${text.action} ${skill.name}`;
@@ -165,19 +167,24 @@ function ExamCard({
       </div>
       <div className="mt-3 flex justify-end">
         {"href" in item.action ? (
-          <Link className={primaryAction} href={item.action.href}>
+          <SignedInLink className={primaryAction} href={item.action.href}>
             {label}
-          </Link>
+          </SignedInLink>
         ) : (
           <button
             className={primaryAction}
             disabled={item.action.disabled}
-            onClick={item.action.onStart}
+            onClick={() => {
+              const action = item.action;
+              if ("onStart" in action)
+                void requireSignIn(action.returnTo, action.onStart);
+            }}
             type="button"
           >
             {item.action.starting ? "Starting..." : label}
           </button>
         )}
+        {dialog}
       </div>
     </article>
   );
@@ -234,6 +241,7 @@ export function ExamLibrary({
   skill,
   kind = "exam",
   header,
+  notice,
   items,
   partLinks,
   skillLinks,
@@ -248,6 +256,7 @@ export function ExamLibrary({
   skill: ExamLibrarySkill;
   kind?: ExamLibraryKind;
   header: ReactNode;
+  notice?: ReactNode;
   items: ExamLibraryItem[];
   partLinks?: { href: string; label: string; active: boolean }[];
   skillLinks?: { href: string; label: string; active: boolean }[];
@@ -287,6 +296,7 @@ export function ExamLibrary({
         id="main-content"
         tabIndex={-1}
       >
+        {notice}
         <nav aria-label="Breadcrumb" className="text-[13px] text-(--sp-ink-2)">
           <ol className="flex flex-wrap gap-1">
             <li>
@@ -321,26 +331,6 @@ export function ExamLibrary({
             <p className="mt-2 text-[15px] text-(--sp-ink-2)">
               {skill.tagline}
             </p>
-            <nav
-              aria-label={`Choose ${skill.name} tests or exercises`}
-              className="mt-3 inline-flex gap-1 rounded-[10px] border border-(--sp-line)/70 bg-white p-1"
-            >
-              {(
-                [
-                  ["exam", "Mock Tests", skill.examHref],
-                  ["exercise", "Exercises", skill.exerciseHref],
-                ] as const
-              ).map(([value, label, href]) => (
-                <Link
-                  aria-current={value === kind ? "page" : undefined}
-                  className={`inline-flex min-h-8 items-center rounded-md px-4 text-[13px] transition ${focusRing} ${value === kind ? "bg-(--sp-orange-soft) font-semibold text-(--sp-brand)" : "text-(--sp-ink-2) hover:text-(--sp-ink)"}`}
-                  href={href}
-                  key={value}
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
           </div>
           <aside
             aria-label="Best score"

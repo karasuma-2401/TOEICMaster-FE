@@ -488,9 +488,7 @@ test.describe("Desktop history score progression edge states", () => {
       (route) => route.fulfill({ status: 401, json: {} }),
     );
     await page.goto("/history");
-    await expect(
-      page.getByText("Sign in to view your attempt history"),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/login\?next=%2Fhistory$/i);
     await expect(page.getByTestId("score-progression-chart")).toHaveCount(0);
     await capture(page, "edge-cases/edge-09-guest-hidden.png");
   });

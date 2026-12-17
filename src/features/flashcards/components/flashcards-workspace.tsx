@@ -1,5 +1,7 @@
 "use client";
 
+import { SignInDialog } from "@/features/auth/components/sign-in-gate";
+
 import {
   ArrowLeft,
   BookOpen,
@@ -105,6 +107,22 @@ export function FlashcardsWorkspace({
     "all" | FlashcardCategory
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [signInDestination, setSignInDestination] = useState<string | null>(
+    null,
+  );
+
+  function openCreation(open: (visible: boolean) => void) {
+    if (userId) open(true);
+    else
+      setSignInDestination(window.location.pathname + window.location.search);
+  }
+
+  const signInDialog = (
+    <SignInDialog
+      destination={signInDestination}
+      onClose={() => setSignInDestination(null)}
+    />
+  );
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [addCardDialogOpen, setAddCardDialogOpen] = useState(false);
   const [editingDeck, setEditingDeck] = useState<FlashcardDeck | null>(null);
@@ -347,17 +365,14 @@ export function FlashcardsWorkspace({
         return;
       }
 
-      persistStore((prev) => ({
-        ...prev,
-        customDecks: [deck, ...prev.customDecks],
-      }));
-      openDeck(deck.slug);
+      throw new Error("Sign in to create a deck.");
     },
-    [openDeck, persistStore, userId],
+    [openDeck, userId],
   );
 
   const handleAddCardToDeck = useCallback(
     async (deck: FlashcardDeck, payload: CreateFlashcardCardPayload) => {
+      if (!userId) throw new Error("Sign in to add a flashcard.");
       const appendCard = (
         targetDeck: FlashcardDeck,
         newCard: FlashcardItem,
@@ -402,7 +417,7 @@ export function FlashcardsWorkspace({
         ),
       }));
     },
-    [persistStore],
+    [persistStore, userId],
   );
 
   const updateDeck = (
@@ -629,10 +644,10 @@ export function FlashcardsWorkspace({
               </button>
             )}
 
-            {activeDeck.isCustom && (
+            {(activeDeck.isCustom || !userId) && (
               <button
                 className={`${primaryAction} min-h-10 px-4 text-xs`}
-                onClick={() => setAddCardDialogOpen(true)}
+                onClick={() => openCreation(setAddCardDialogOpen)}
                 type="button"
               >
                 <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
@@ -750,6 +765,7 @@ export function FlashcardsWorkspace({
           />
         )}
 
+        {signInDialog}
         {editingDeck && (
           <DeckCreateDialog
             deckToEdit={editingDeck}
@@ -875,7 +891,7 @@ export function FlashcardsWorkspace({
 
           <button
             className={primaryAction}
-            onClick={() => setCreateDialogOpen(true)}
+            onClick={() => openCreation(setCreateDialogOpen)}
             type="button"
           >
             <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
@@ -946,7 +962,7 @@ export function FlashcardsWorkspace({
               {categoryFilter === "custom" ? (
                 <button
                   className={primaryAction}
-                  onClick={() => setCreateDialogOpen(true)}
+                  onClick={() => openCreation(setCreateDialogOpen)}
                   type="button"
                 >
                   <Plus aria-hidden="true" className="size-4" />
@@ -1062,6 +1078,7 @@ export function FlashcardsWorkspace({
         )}
       </section>
 
+      {signInDialog}
       <DeckCreateDialog
         onCreateDeck={handleCreateDeck}
         onOpenChange={setCreateDialogOpen}

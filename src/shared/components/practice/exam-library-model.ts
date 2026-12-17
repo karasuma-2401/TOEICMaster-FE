@@ -9,7 +9,12 @@ export const difficultyLabels: Record<ExamDifficulty, string> = {
 /** A card either links to its page or starts an attempt in place. */
 export type ExamAction =
   | { href: string }
-  | { onStart: () => void; starting: boolean; disabled: boolean };
+  | {
+      onStart: () => void;
+      returnTo: string;
+      starting: boolean;
+      disabled: boolean;
+    };
 
 /** One published test or exercise as shown in a skill's list. */
 export interface ExamLibraryItem {

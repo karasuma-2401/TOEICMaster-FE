@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSession } from "@/features/auth/api";
@@ -142,7 +148,7 @@ describe("AttemptHistorySection", () => {
     );
   });
 
-  it("renders a guest sign-in prompt when all requested skills return 401", async () => {
+  it("hides history when all requested skills return 401", async () => {
     vi.mocked(fetchUnifiedHistory).mockResolvedValueOnce({
       items: [],
       unauthenticatedSkills: ["lr"],
@@ -152,12 +158,8 @@ describe("AttemptHistorySection", () => {
       <AttemptHistorySection showChart skills={["lr"]} title="L&R History" />,
     );
 
-    expect(
-      await screen.findByText("Sign in to view your attempt history"),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute(
-      "href",
-      "/login?next=%2Fhistory",
+    await waitFor(() =>
+      expect(screen.queryByText("L&R History")).not.toBeInTheDocument(),
     );
     expect(
       screen.queryByTestId("score-progression-chart"),
@@ -238,7 +240,7 @@ describe("AttemptHistorySection", () => {
     expect(fetchUnifiedHistory).toHaveBeenCalledTimes(1);
   }, 15_000);
 
-  it("renders the sign-in prompt immediately on first render when isAuthenticated is false", () => {
+  it("hides history immediately when isAuthenticated is false", () => {
     render(
       <AttemptHistorySection
         isAuthenticated={false}
@@ -247,13 +249,13 @@ describe("AttemptHistorySection", () => {
     );
 
     expect(
-      screen.getByText("Sign in to view your attempt history"),
-    ).toBeInTheDocument();
+      screen.queryByText("Recent Attempt History"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText("No attempts yet")).not.toBeInTheDocument();
     expect(fetchUnifiedHistory).not.toHaveBeenCalled();
   });
 
-  it("renders guest sign-in prompt with zero history fetches when session is guest", async () => {
+  it("hides history and skips history fetches when the session is guest", async () => {
     vi.mocked(getSession).mockResolvedValueOnce({ status: "guest" });
 
     render(
@@ -263,9 +265,11 @@ describe("AttemptHistorySection", () => {
       />,
     );
 
-    expect(
-      await screen.findByText("Sign in to view your attempt history"),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Recent Attempt History"),
+      ).not.toBeInTheDocument(),
+    );
     expect(fetchUnifiedHistory).not.toHaveBeenCalled();
     expect(refreshSessionLocked).not.toHaveBeenCalled();
   });
