@@ -81,6 +81,7 @@ function readAloudAttempt() {
 
 beforeEach(() => {
   recorder.current.recordings = {};
+  recorder.current.status = "idle";
   vi.mocked(getSpeakingEvaluationAvailability).mockResolvedValue(true);
   vi.mocked(getSpeakingExercise).mockResolvedValue(summary("a"));
   vi.mocked(getSpeakingExercises).mockResolvedValue([
@@ -119,6 +120,19 @@ describe("SpeakingPracticeEntry", () => {
       screen.getByRole("link", { name: "Next exercise →" }),
     ).toHaveAttribute("href", "/speaking/exercises/b/practice");
     expect(submitSpeakingAttempt).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["no-device", "No microphone found."],
+    ["busy", "Could not open the microphone."],
+    ["insecure", "Recording requires an HTTPS or localhost connection."],
+    ["lost", "Microphone connection lost."],
+    ["denied", "Microphone access is blocked."],
+  ])("explains a %s microphone", async (status, message) => {
+    recorder.current.status = status;
+    render(<SpeakingPracticeEntry exerciseId="a" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
   });
 
   it("needs a take and consent before sending to AI", async () => {

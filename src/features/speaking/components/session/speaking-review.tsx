@@ -267,7 +267,10 @@ export function SpeakingReview({
   const spec = speakingPartSpecs[question.part];
   const recorded = attempt.questions.filter((entry) => entry.recording).length;
   const list = item ? metrics(item) : [];
-  const weakest = list.toSorted((a, b) => a.value - b.value)[0];
+  const weakest =
+    item?.recognitionStatus === "RECOGNIZED"
+      ? list.toSorted((a, b) => a.value - b.value)[0]
+      : undefined;
   const sample = item?.suggestedResponse || notes?.modelAnswer || "";
   const attemptLabel =
     attemptNumber === null
@@ -512,17 +515,20 @@ export function SpeakingReview({
           <div className="grid gap-5 md:grid-cols-2">
             {item?.feedback && (
               <section className="sp-card p-5">
-                <h3 className="font-semibold">✓ Strengths</h3>
+                <h3 className="font-semibold">AI feedback</h3>
                 <p className="mt-2 text-[13px] text-(--sp-ink-2)">
                   {item.feedback}
                 </p>
+                {weakest && (
+                  <p className="mt-2 text-xs text-(--sp-ink-2)">
+                    Lowest criterion: {weakest.name} ({weakest.value}/100)
+                  </p>
+                )}
               </section>
             )}
             {notes?.rubricNotes && (
               <section className="rounded-2xl border border-(--sp-hero-line) bg-(--sp-cream) p-5">
-                <h3 className="font-semibold">
-                  Needs practice{weakest && ` · ${weakest.name}`}
-                </h3>
+                <h3 className="font-semibold">Scoring guide</h3>
                 <p className="mt-2 text-[13px] text-(--sp-ink-2)">
                   {notes.rubricNotes}
                 </p>
