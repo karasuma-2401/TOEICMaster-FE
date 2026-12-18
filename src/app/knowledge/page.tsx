@@ -22,6 +22,9 @@ function KnowledgeLibrary() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const filters = searchParams.toString();
+  const selectedQuery = searchParams.get("q") ?? "";
+  const selectedSkill = searchParams.get("skill") ?? "";
+  const selectedCategoryId = searchParams.get("categoryId") ?? "";
   const [categories, setCategories] = useState<KnowledgeCategory[]>([]);
   const [result, setResult] = useState<{
     key: string;
@@ -66,10 +69,21 @@ function KnowledgeLibrary() {
     return () => controller.abort();
   }, [filters]);
 
+  function updateFilter(key: "skill" | "categoryId", value: string) {
+    const values = new URLSearchParams(filters);
+    const trimmed = value.trim();
+    if (trimmed) values.set(key, trimmed);
+    else values.delete(key);
+    values.set("pageNumber", "1");
+    router.push(`/knowledge?${values}`);
+  }
+
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new URLSearchParams(filters);
     new FormData(event.currentTarget).forEach((value, key) => {
+      if (key === "categoryId" && categories.length === 0 && selectedCategoryId)
+        return;
       if (String(value).trim()) values.set(key, String(value).trim());
       else values.delete(key);
     });
@@ -96,36 +110,37 @@ function KnowledgeLibrary() {
           Guides, sample responses, and study notes organized by skill.
         </p>
       </section>
-      <form
-        key={filters}
-        className="my-6 flex flex-wrap gap-3"
-        onSubmit={search}
-      >
+      <form className="my-6 flex flex-wrap gap-3" onSubmit={search}>
         <input
           aria-label="Search articles"
           className="min-w-56 flex-1 rounded-xl border border-[#d8d0c5] bg-white px-4 py-3"
-          defaultValue={searchParams.get("q") ?? ""}
+          defaultValue={selectedQuery}
+          key={selectedQuery}
           name="q"
           placeholder="Search articles, guides…"
         />
         <select
           aria-label="Skill"
           className="rounded-xl border border-[#d8d0c5] bg-white px-3"
-          defaultValue={searchParams.get("skill") ?? ""}
           name="skill"
+          onChange={(event) => updateFilter("skill", event.target.value)}
+          value={selectedSkill}
         >
           <option value="">All skills</option>
           {["General", "Listening", "Reading", "Speaking", "Writing"].map(
             (skill) => (
-              <option key={skill}>{skill}</option>
+              <option key={skill} value={skill}>
+                {skill}
+              </option>
             ),
           )}
         </select>
         <select
           aria-label="Category"
           className="rounded-xl border border-[#d8d0c5] bg-white px-3"
-          defaultValue={searchParams.get("categoryId") ?? ""}
           name="categoryId"
+          onChange={(event) => updateFilter("categoryId", event.target.value)}
+          value={selectedCategoryId}
         >
           <option value="">All categories</option>
           {categories.map((category) => (
