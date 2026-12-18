@@ -19,6 +19,7 @@ import type {
 
 interface KnowledgeArticlePreviewProps {
   publicView?: boolean;
+  asideFooter?: ReactNode;
   title: string;
   summary: string;
   skill: KnowledgeSkill;
@@ -64,6 +65,7 @@ function renderTextWithMarks(node: TiptapNode, key: string): ReactNode {
 
 export function KnowledgeArticlePreview({
   publicView = false,
+  asideFooter,
   title,
   summary,
   skill,
@@ -225,7 +227,11 @@ export function KnowledgeArticlePreview({
   }
 
   const tableOfContents = (
-    <aside className="h-fit rounded-2xl border border-(--admin-border) bg-(--admin-surface) p-5 shadow-sm lg:sticky lg:top-6">
+    <aside
+      className={`h-fit rounded-2xl border border-(--admin-border) bg-(--admin-surface) p-5 shadow-sm ${
+        publicView ? "knowledge-toc" : "lg:sticky lg:top-6"
+      }`}
+    >
       <h2 className="text-sm font-bold uppercase tracking-wide text-(--admin-muted)">
         Table of contents
       </h2>
@@ -348,6 +354,7 @@ export function KnowledgeArticlePreview({
           </div>
         </article>
 
+        {publicView && asideFooter}
         {!publicView && tableOfContents}
       </div>
     </div>

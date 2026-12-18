@@ -14,7 +14,18 @@ vi.mock("@/features/knowledge/public-api", () => ({
   knowledgeRequest: vi.fn(),
 }));
 vi.mock("@/features/knowledge/components/knowledge-article-preview", () => ({
-  KnowledgeArticlePreview: ({ title }: { title: string }) => <h1>{title}</h1>,
+  KnowledgeArticlePreview: ({
+    title,
+    asideFooter,
+  }: {
+    title: string;
+    asideFooter?: React.ReactNode;
+  }) => (
+    <div>
+      <h1>{title}</h1>
+      {asideFooter}
+    </div>
+  ),
 }));
 
 beforeEach(() => {
@@ -110,4 +121,39 @@ it("checks the current article directly even when its bookmark is outside the fi
     "GET",
     expect.any(AbortSignal),
   );
+});
+
+it("renders cover images for related articles in the Up Next board", async () => {
+  const coverId = "11111111-2222-3333-4444-555555555555";
+  vi.mocked(knowledgeRequest).mockImplementation(async (path) =>
+    path.endsWith("/related")
+      ? [
+          {
+            id: "article-2",
+            title: "Part 5 Grammar Drill",
+            slug: "part-5-grammar-drill",
+            summary: "Quick tactics for incomplete sentences.",
+            coverImageAssetId: coverId,
+            coverImageAlt: "Grammar drill cover",
+          },
+        ]
+      : {
+          id: "article-1",
+          title: "Reading guide",
+          categoryName: "Tips",
+          tags: [],
+        },
+  );
+  await act(async () => {
+    render(
+      <Suspense>
+        <Page params={Promise.resolve({ slug: "reading" })} />
+      </Suspense>,
+    );
+  });
+  const cover = await screen.findByAltText("Grammar drill cover");
+  expect(cover).toHaveAttribute("src", `/api/knowledge/media/${coverId}`);
+  expect(
+    screen.getByRole("link", { name: "Part 5 Grammar Drill" }),
+  ).toHaveAttribute("href", "/knowledge/part-5-grammar-drill");
 });

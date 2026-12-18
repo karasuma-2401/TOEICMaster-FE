@@ -26,6 +26,37 @@ describe("KnowledgeArticlePreview", () => {
     ).toBeTruthy();
   });
 
+  it("renders asideFooter in the same public grid below the table of contents", () => {
+    const { container } = render(
+      <KnowledgeArticlePreview
+        asideFooter={<aside className="knowledge-related">Next Articles</aside>}
+        publicView
+        title="Reading guide"
+        summary="Tips"
+        skill="Reading"
+        categoryName="Grammar"
+        status="Published"
+        tags={[]}
+        coverImageAssetId={null}
+        coverImageAlt={null}
+        content={{ type: "doc", content: [] }}
+      />,
+    );
+    const grid = container.querySelector(".knowledge-public-grid")!;
+    const toc = grid.querySelector(".knowledge-toc")!;
+    const article = grid.querySelector("article")!;
+    const related = grid.querySelector(".knowledge-related")!;
+    expect(toc).toBeInTheDocument();
+    expect(related).toBeInTheDocument();
+    expect(
+      toc.compareDocumentPosition(article) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      article.compareDocumentPosition(related) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("renders safe links as anchors and strips unsafe link hrefs to plain text", () => {
     render(
       <KnowledgeArticlePreview
