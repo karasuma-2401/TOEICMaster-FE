@@ -40,8 +40,9 @@ export function useVoiceRecorder() {
         };
         next.onstop = () => {
           if (!mounted.current || chunks.length === 0) return;
+          // Firefox clears mimeType when recording stops; the data keeps its type.
           const blob = new Blob(chunks, {
-            type: next.mimeType || "audio/webm",
+            type: chunks[0].type || next.mimeType,
           });
           const url = URL.createObjectURL(blob);
           urls.current.push(url);

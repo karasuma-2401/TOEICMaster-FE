@@ -15,6 +15,7 @@ import type { SpeakingAttemptQuestion } from "@/features/speaking/attempt";
 import { isGuestEvaluationLimit } from "@/features/speaking/evaluation";
 import { useSpeechPlayback } from "@/features/speaking/hooks/use-speech-playback";
 import { useVoiceRecorder } from "@/features/speaking/hooks/use-voice-recorder";
+import { microphoneMessages } from "@/features/speaking/mic/mic-session-provider";
 import { speakingPartSpecs } from "@/features/speaking/part-specs";
 import {
   countWords,
@@ -307,8 +308,7 @@ function SpeakingPractice({ exercise }: { exercise: SpeakingExerciseSummary }) {
     content.part === 1
       ? `${countWords(content.passage)} words · ${difficultyLabels[exercise.difficulty]}`
       : difficultyLabels[exercise.difficulty];
-  const micBlocked =
-    recorder.status === "denied" || recorder.status === "unsupported";
+  const micFailed = !["idle", "requesting", "ready"].includes(recorder.status);
   const canSend =
     Boolean(latest) &&
     consented &&
@@ -403,11 +403,9 @@ function SpeakingPractice({ exercise }: { exercise: SpeakingExerciseSummary }) {
                 <span>Start recording</span>
               </div>
             </div>
-            {micBlocked && (
+            {micFailed && (
               <p className="mt-3 text-[13px] text-(--sp-danger)" role="alert">
-                {recorder.status === "denied"
-                  ? "Microphone is blocked. Click the lock icon next to the address bar, allow Microphone access, and try again."
-                  : "This browser does not support audio recording."}
+                {microphoneMessages[recorder.status]}
               </p>
             )}
 

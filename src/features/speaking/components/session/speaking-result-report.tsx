@@ -16,6 +16,7 @@ type ScoreKey = keyof Pick<
   SpeakingEvaluationItem,
   | "pronunciationScore"
   | "prosodyScore"
+  | "completenessScore"
   | "grammarScore"
   | "vocabularyScore"
   | "relevanceScore"
@@ -52,6 +53,17 @@ const criteria: {
       good: "Natural intonation and stress.",
       fair: "Pay attention to intonation and stress in some sentences.",
       low: "Intonation sounds flat; listen to sample audio and shadow.",
+    },
+  },
+  {
+    // Only Part 1 has a passage, so other Parts leave this row out.
+    key: "completenessScore",
+    vi: "Completeness",
+    en: "Completeness",
+    notes: {
+      good: "Most of the passage was read.",
+      fair: "Some words of the passage were missed.",
+      low: "Much of the passage was not read, which limits the score.",
     },
   },
   {
@@ -146,7 +158,10 @@ export function SpeakingResultReport({
   const weak = rows.filter((row) => bandOf(row.score) !== "good");
   const lowest = rows.toSorted((a, b) => a.score - b.score)[0];
   const part = weakestPart(evaluation.items);
-  const recent = history.slice(-2);
+  // Compare the attempt on screen with the graded one before it, not the latest two.
+  const current = history.findIndex((item) => item.id === attempt.id);
+  const recent =
+    current < 0 ? [] : history.slice(Math.max(0, current - 1), current + 1);
   const change =
     recent.length === 2
       ? (recent[1].estimatedScore ?? 0) - (recent[0].estimatedScore ?? 0)
@@ -216,9 +231,7 @@ export function SpeakingResultReport({
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[2.3fr_1fr]">
         <section className="sp-card min-w-0 overflow-x-auto p-6">
-          <h2 className="text-lg font-semibold">
-            Evaluation across 5 ETS criteria
-          </h2>
+          <h2 className="text-lg font-semibold">Evaluation by criterion</h2>
           <table className="mt-3 w-full min-w-[480px] text-left">
             <thead>
               <tr className="sp-overline text-(--sp-ink-3)">

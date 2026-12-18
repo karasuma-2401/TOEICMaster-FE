@@ -143,6 +143,69 @@ describe("SpeakingEvaluationPanel", () => {
     expect(getSpeakingAttempt).not.toHaveBeenCalled();
   });
 
+  it("compares an older attempt with the one before it", async () => {
+    vi.mocked(getSpeakingEvaluationAvailability).mockResolvedValue(true);
+    const attempt = submitted({ evaluation: evaluationDto() });
+    vi.mocked(getSpeakingAttempts).mockResolvedValue(
+      [
+        { id: "first", day: "01", estimatedScore: 100 },
+        { id: attempt.id, day: "02", estimatedScore: 130 },
+        { id: "latest", day: "03", estimatedScore: 190 },
+      ].map(({ id, day, estimatedScore }) => ({
+        id,
+        testId: attempt.testId,
+        exerciseId: null,
+        testCode: attempt.testCode,
+        testTitle: attempt.testTitle,
+        mode: attempt.mode,
+        recordedCount: 1,
+        questionCount: 3,
+        status: "SUBMITTED",
+        createdAtUtc: `2026-10-${day}T09:00:00Z`,
+        updatedAtUtc: null,
+        submittedAtUtc: null,
+        evaluationStatus: "COMPLETED",
+        estimatedScore,
+      })),
+    );
+    render(<SpeakingEvaluationPanel attempt={attempt} uploading={false} />);
+
+    expect(await screen.findByText("+30 pts vs. previous")).toBeInTheDocument();
+    expect(screen.queryByText(/190\/200/)).not.toBeInTheDocument();
+  });
+
+  it("shows how much of the passage was read for Part 1 only", async () => {
+    vi.mocked(getSpeakingEvaluationAvailability).mockResolvedValue(true);
+    vi.mocked(getSpeakingAttempts).mockResolvedValue([]);
+    const evaluation = evaluationDto();
+    const { unmount } = render(
+      <SpeakingEvaluationPanel
+        attempt={submitted({ evaluation })}
+        uploading={false}
+      />,
+    );
+    expect(screen.queryByText("Completeness")).not.toBeInTheDocument();
+    unmount();
+
+    const items = [
+      {
+        ...evaluation.items[0],
+        part: 1,
+        completenessScore: 64,
+        grammarScore: null,
+        vocabularyScore: null,
+        relevanceScore: null,
+      },
+    ];
+    render(
+      <SpeakingEvaluationPanel
+        attempt={submitted({ evaluation: evaluationDto({ items }) })}
+        uploading={false}
+      />,
+    );
+    expect(screen.getByText("64/100")).toBeInTheDocument();
+  });
+
   it("lets the learner retry a failed evaluation", async () => {
     vi.mocked(getSpeakingEvaluationAvailability).mockResolvedValue(true);
     vi.mocked(grantSpeakingEvaluationConsent).mockResolvedValue(

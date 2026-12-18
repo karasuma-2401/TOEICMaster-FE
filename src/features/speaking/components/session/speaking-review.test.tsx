@@ -36,6 +36,12 @@ describe("SpeakingReview", () => {
     expect(screen.getByText("2 / 3")).toBeInTheDocument();
     expect(screen.getByText("Feedback for question 1.")).toBeInTheDocument();
     expect(
+      screen.getByRole("heading", { name: "AI feedback" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Lowest criterion: Prosody (58/100)"),
+    ).toBeInTheDocument();
+    expect(
       screen.getByRole("link", { name: /attempt history/i }),
     ).toHaveAttribute("href", "/history");
   });
@@ -47,6 +53,7 @@ describe("SpeakingReview", () => {
     expect(
       await screen.findByText("No speech detected in the recording."),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Lowest criterion/)).not.toBeInTheDocument();
   });
 
   it("works for attempts that were never sent to AI", async () => {
