@@ -5,6 +5,7 @@ import { getSession } from "@/features/auth/api";
 import { use, useEffect, useState } from "react";
 import { KnowledgeArticlePreview } from "@/features/knowledge/components/knowledge-article-preview";
 import { KnowledgeApiError } from "@/features/knowledge/http";
+import { isKnowledgeMediaUuid } from "@/features/knowledge/tiptap-utils";
 import {
   knowledgeRequest,
   type SavedArticle,
@@ -160,34 +161,58 @@ function KnowledgeArticle({ articleSlug }: { articleSlug: string }) {
           )}
         </output>
       )}
-      <div className="knowledge-reading-grid">
-        <KnowledgeArticlePreview
-          publicView
-          {...article}
-          tags={article.tags.map((tag) => tag.name)}
-        />
-        <aside className="knowledge-related">
-          <span className="knowledge-related-index">UP NEXT / 01</span>
-          <h2>Next Articles</h2>
-          {related.length === 0 ? (
-            <p className="mt-3 text-sm text-[#6b655f]">
-              No related articles yet.
-            </p>
-          ) : (
-            related.map((item) => (
-              <article className="knowledge-related-item" key={item.id}>
-                <Link
-                  className="font-semibold"
-                  href={`/knowledge/${item.slug}`}
-                >
-                  {item.title}
-                </Link>
-                <p className="mt-1 text-sm text-[#6b655f]">{item.summary}</p>
-              </article>
-            ))
-          )}
-        </aside>
-      </div>
+      <KnowledgeArticlePreview
+        asideFooter={
+          <aside className="knowledge-related">
+            <span className="knowledge-related-index">UP NEXT / 01</span>
+            <h2>Next Articles</h2>
+            {related.length === 0 ? (
+              <p className="mt-3 text-sm text-[#6b655f]">
+                No related articles yet.
+              </p>
+            ) : (
+              related.map((item) => {
+                const coverId = item.coverImageAssetId?.trim();
+                const hasCover = Boolean(
+                  coverId && isKnowledgeMediaUuid(coverId),
+                );
+                return (
+                  <article className="knowledge-related-item" key={item.id}>
+                    {hasCover && coverId && (
+                      <Link
+                        className="knowledge-related-cover"
+                        href={`/knowledge/${item.slug}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- Related cover images use the BFF media proxy. */}
+                        <img
+                          alt={item.coverImageAlt || item.title}
+                          loading="lazy"
+                          onError={(event) => {
+                            event.currentTarget.parentElement?.remove();
+                          }}
+                          src={`/api/knowledge/media/${coverId}`}
+                        />
+                      </Link>
+                    )}
+                    <Link
+                      className="font-semibold"
+                      href={`/knowledge/${item.slug}`}
+                    >
+                      {item.title}
+                    </Link>
+                    <p className="mt-1 line-clamp-2 text-sm text-[#6b655f]">
+                      {item.summary}
+                    </p>
+                  </article>
+                );
+              })
+            )}
+          </aside>
+        }
+        publicView
+        {...article}
+        tags={article.tags.map((tag) => tag.name)}
+      />
     </div>
   );
 }
